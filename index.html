@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#111214">
-<title>CUE DECK</title>
-<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600&family=IBM+Plex+Mono:wght@500&display=swap">
+<title>SAMPLE SEEKER</title>
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600&family=IBM+Plex+Mono:wght@500&family=DotGothic16&display=swap">
 <style>
-:root{color-scheme:dark;--carbon:#111214;--chassis:#303338;--lcd:#0C100D;--silver:#E1E4E8;--muted:#B1B6C0;--lime:#AAFF00;--pink:#FF005C;--blue:#003CFF;--yellow:#FFE600;--delete:#8EA5FF;--marker-row:#202226;--border:#484D53;--lcd-muted:#8DAB70;--minor-tick:#50623C;--mono:'IBM Plex Mono',ui-monospace,monospace;--label:'Barlow Semi Condensed',system-ui,sans-serif}
+:root{color-scheme:dark;--carbon:#111214;--chassis:#303338;--lcd:#0C100D;--silver:#E1E4E8;--muted:#B1B6C0;--lime:#4FB381;--pink:#F26B1D;--blue:#1F6F4F;--yellow:#F2E6C8;--delete:#FF9A5C;--marker-row:#202226;--border:#484D53;--lcd-muted:#86A892;--minor-tick:#3D5A49;--mono:'IBM Plex Mono',ui-monospace,monospace;--label:'Barlow Semi Condensed',system-ui,sans-serif}
 *{box-sizing:border-box;margin:0;padding:0}
 [hidden]{display:none!important}
 html{background:#111214}
@@ -57,6 +57,7 @@ button:active{transform:translateY(2px);box-shadow:0 2px 0 var(--carbon)}
 .pink{background:var(--pink);color:var(--carbon)}
 .lime{background:var(--lime);color:var(--carbon)}
 .blue{background:var(--blue);color:#fff;width:100%}
+a.dig{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:3px;background:var(--yellow);color:var(--carbon);text-decoration:none;font:600 17px var(--label);letter-spacing:.08em;box-shadow:0 4px 0 var(--carbon);margin-bottom:4px}
 #marks{display:flex;flex-direction:column;gap:6px}
 .mk{display:flex;background:#202226;border:1px solid #484D53;border-radius:3px}
 .mk button{background:none;box-shadow:none;margin:0;min-height:44px}
@@ -64,7 +65,7 @@ button:active{transform:translateY(2px);box-shadow:0 2px 0 var(--carbon)}
 .mk .go b{background:var(--yellow);color:#000;display:inline-block;padding:1px 6px;margin-right:16px;font-weight:500}
 .mk .del{width:48px;color:var(--delete);font-size:22px}
 .mk.new{animation:flash .2s}
-@keyframes flash{from{background:#6b5a1c}}
+@keyframes flash{from{background:#6b4a2a}}
 .sub{width:100%;font-size:14px;color:#B1B6C0}
 #clear{color:var(--delete);width:auto;background:none;box-shadow:none;margin:0;min-height:44px;padding:0 6px}
 .memo{display:flex;justify-content:space-between;align-items:center;font:600 14px var(--label);letter-spacing:.1em}
@@ -75,11 +76,14 @@ footer p{font-size:11px;color:#B1B6C0;text-align:center}
 #uri{word-break:break-all;-webkit-user-select:text;user-select:text}
 #cid{width:100%;font:500 16px var(--mono);padding:12px;border-radius:3px;border:1px solid #484D53;background:var(--lcd);color:var(--lime);-webkit-user-select:text;user-select:text}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+:root{--mono:'DotGothic16','IBM Plex Mono',ui-monospace,monospace;--label:'DotGothic16',system-ui,sans-serif}
+.case,.case button,.case a,.case .q button,.case .mk .go{font-family:'DotGothic16',ui-monospace,monospace}
+.case *{font-weight:400}
 </style>
 </head>
 <body>
 <div class="case">
-<header><h1 style="font:inherit">CUE DECK</h1><span id="link_state"><span id="led"></span><span id="link_text">OFFLINE</span></span></header>
+<header><h1 style="font:inherit">SAMPLE SEEKER</h1><span id="link_state"><span id="led"></span><span id="link_text">OFFLINE</span></span></header>
 <p id="msg" role="status"></p>
 <section id="setup" hidden>
 <div class="lcd">NOT CONNECTED</div>
@@ -101,6 +105,7 @@ footer p{font-size:11px;color:#B1B6C0;text-align:center}
 <div id="queue"></div>
 <div class="memo"><span>MARKER MEMORY</span><button id="clear">CLEAR ALL</button></div>
 <div id="marks"></div>
+<a class="dig" href="crate.html">◀ CRATE DIG</a>
 <footer><p id="info">SWIPE TO SEEK</p><button id="logout" class="sub">DISCONNECT</button></footer>
 </main>
 </div>
@@ -168,20 +173,20 @@ function fit(c){const r=c.getBoundingClientRect(),d=devicePixelRatio||1;
 function draw(t){
  if($('app').hidden)return;
  let[g,w,h]=fit($('ruler'));const pps=w/SPAN,x=s=>w/2+(s-t)*pps,mid=h/2;
- if(trackId){g.font="500 11px 'IBM Plex Mono',monospace";g.textAlign='center';
+ if(trackId){g.font="11px DotGothic16,monospace";g.textAlign='center';
   for(let n=Math.max(0,Math.ceil((t-SPAN/2)*2));n<=Math.floor(Math.min(dur,t+SPAN/2)*2);n++){
    const s=n/2,big=n%10===0,one=n%2===0,len=big?36:one?23:12;
-   g.fillStyle=big||one?'#AAFF00':'#50623C';g.fillRect(x(s)-.6,mid-len/2,1.2,len);
-   if(big){g.fillStyle='#8DAB70';g.fillText(fmt(s),x(s),h-14)}}
-  marks.forEach((m,i)=>{const px=x(m);g.fillStyle='#FFE600';for(let y=24;y<h-32;y+=7)g.fillRect(px-1,y,2,3);
+   g.fillStyle=big||one?'#4FB381':'#3D5A49';g.fillRect(x(s)-.6,mid-len/2,1.2,len);
+   if(big){g.fillStyle='#86A892';g.fillText(fmt(s),x(s),h-14)}}
+  marks.forEach((m,i)=>{const px=x(m);g.fillStyle='#F2E6C8';for(let y=24;y<h-32;y+=7)g.fillRect(px-1,y,2,3);
    g.fillRect(px-10,9,20,14);g.fillStyle='#000';g.fillText(String(i+1).padStart(2,'0'),px,20)})}
- g.fillStyle='#FFE600';g.fillRect(w/2-1.2,6,2.4,h-10);
+ g.fillStyle='#F2E6C8';g.fillRect(w/2-1.2,6,2.4,h-10);
  g.beginPath();g.moveTo(w/2-7,0);g.lineTo(w/2+7,0);g.lineTo(w/2,10);g.fill();
  [g,w,h]=fit($('over'));const p=trackId?t/dur:0,y=h/2-2.5;
  g.fillStyle='#111214';g.fillRect(0,y,w,5);
- g.fillStyle='#FF005C';g.fillRect(0,y,w*p,5);
- if(trackId){g.fillStyle='#FFE600';marks.forEach(m=>g.fillRect(w*m/dur-1,y-7,2,7));
-  g.fillStyle='#FF005C';g.fillRect(Math.max(0,Math.min(w-10,w*p-5)),h/2-9,10,18)}}
+ g.fillStyle='#F26B1D';g.fillRect(0,y,w*p,5);
+ if(trackId){g.fillStyle='#F2E6C8';marks.forEach(m=>g.fillRect(w*m/dur-1,y-7,2,7));
+  g.fillStyle='#F26B1D';g.fillRect(Math.max(0,Math.min(w-10,w*p-5)),h/2-9,10,18)}}
 function loop(ts){
  const dt=Math.min(.05,(ts-last)/1000);last=ts;
  if(inertia){preview=clamp(preview+inertia*dt);inertia*=Math.pow(.04,dt);if(Math.abs(inertia)<2||preview<=0||preview>=dur)commit()}
@@ -228,18 +233,19 @@ $('clear').onclick=()=>{marks=[];saveMarks()};
 function logout(){online(false);['at','rt','exp','verifier','oauth'].forEach(store.del);$('app').hidden=true;$('setup').hidden=false}
 $('logout').onclick=()=>{logout();say('')};
 const b64=a=>btoa(String.fromCharCode(...new Uint8Array(a))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-$('login').onclick=async()=>{const id=$('cid').value.trim();if(!id)return say('Enter your CLIENT ID');
+$('login').onclick=async()=>{store.del('back');const id=$('cid').value.trim();if(!id)return say('Enter your CLIENT ID');
  store.set('cid',id);const verifier=b64(crypto.getRandomValues(new Uint8Array(64))),state=b64(crypto.getRandomValues(new Uint8Array(16)));
  store.set('verifier',verifier);store.set('oauth',state);
  if(store.get('verifier')!==verifier)return say('Storage unavailable. Turn off Private Browsing');
  const challenge=b64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
- location.href='https://accounts.spotify.com/authorize?'+new URLSearchParams({response_type:'code',client_id:id,redirect_uri:REDIRECT,state,scope:'user-read-playback-state user-modify-playback-state user-read-currently-playing',code_challenge_method:'S256',code_challenge:challenge})};
+ location.href='https://accounts.spotify.com/authorize?'+new URLSearchParams({response_type:'code',client_id:id,redirect_uri:REDIRECT,state,scope:'user-read-playback-state user-modify-playback-state user-read-currently-playing user-library-read',code_challenge_method:'S256',code_challenge:challenge})};
 async function start(){
  $('uri').textContent=REDIRECT;$('cid').value=store.get('cid')||'';
  const q=new URLSearchParams(location.search);
  if(q.has('code')||q.has('error')){history.replaceState(null,'',REDIRECT);
   if(q.get('code')&&q.get('state')===store.get('oauth'))try{await token({grant_type:'authorization_code',code:q.get('code'),redirect_uri:REDIRECT,code_verifier:store.get('verifier')})}catch(e){say(e.message)}
-  else say('Connection canceled or failed')}
+  else say('Connection canceled or failed')
+  if(store.get('back')){store.del('back');if(store.get('rt'))return location.replace('crate.html')}}
  const ok=!!store.get('rt');$('app').hidden=!ok;$('setup').hidden=ok;
  sync();setInterval(sync,5000);document.addEventListener('visibilitychange',()=>{sync();if(!document.hidden&&trackId)loadQueue()});requestAnimationFrame(loop)}
 start();

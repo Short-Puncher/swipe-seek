@@ -111,7 +111,7 @@ footer p{font-size:11px;color:#B1B6C0;text-align:center}
 <div class="memo"><span>MARKER MEMORY</span><button id="clear">CLEAR ALL</button></div>
 <div id="marks"></div>
 <a class="dig" href="crate.html">◀ CRATE DIG</a>
-<footer><p id="info">SWIPE TO SEEK</p><button id="logout" class="sub">DISCONNECT</button></footer>
+<footer><p id="diag"></p><p id="info">SWIPE TO SEEK</p><button id="logout" class="sub">DISCONNECT</button></footer>
 </main>
 </div>
 <script>const $=i=>document.getElementById(i),SPAN=30,REDIRECT=location.origin+location.pathname;
@@ -146,18 +146,22 @@ function startPlayer(){
   player.addListener('ready',e=>{devId=e.device_id;say('')});
   player.addListener('not_ready',()=>{devId=null});
   player.addListener('player_state_changed',()=>sync());
-  player.addListener('autoplay_failed',()=>say('Tap ▶ PLAY to start the sound'));
-  player.addListener('initialization_error',()=>say('This browser cannot play here. Choose SPOTIFY APP'));
-  player.addListener('authentication_error',()=>say('To play here: DISCONNECT, then CONNECT once'));
-  player.addListener('account_error',()=>say('Playing here needs Spotify Premium'));
-  player.addListener('playback_error',()=>say('Playback failed. Try SPOTIFY APP'));
-  player.connect()};
+  player.addListener('autoplay_failed',()=>{log.blocked=true;say('Tap ▶ PLAY to start the sound')});
+  player.addListener('initialization_error',e=>(log.err=String(e?.message||'initialization_error').slice(0,60),say)('This browser cannot play here. Choose SPOTIFY APP'));
+  player.addListener('authentication_error',e=>(log.err=String(e?.message||'authentication_error').slice(0,60),say)('To play here: DISCONNECT, then CONNECT once'));
+  player.addListener('account_error',e=>(log.err=String(e?.message||'account_error').slice(0,60),say)('Playing here needs Spotify Premium'));
+  player.addListener('playback_error',e=>(log.err=String(e?.message||'playback_error').slice(0,60),say)('Playback failed. Try SPOTIFY APP'));
+  player.connect().then(ok=>{log.sdk=ok?'CONNECTED':'NOT CONNECTED'})};
  const t=document.createElement('script');t.src='https://sdk.scdn.co/spotify-player.js';t.onerror=()=>say('Player did not load. Choose SPOTIFY APP');document.body.append(t)}
 function showOut(){$('outPhone').setAttribute('aria-pressed',out==='phone');$('outApp').setAttribute('aria-pressed',out==='app')}
 function setOut(v){out=v;store.set('out',v);showOut();say('');
  if(v==='app'){player?.pause?.();onPhone=false}else{startPlayer();activate()}}
 $('outPhone').onclick=()=>setOut('phone');$('outApp').onclick=()=>setOut('app');
-document.addEventListener('pointerdown',activate,true);
+document.addEventListener('touchend',activate,true);document.addEventListener('click',activate,true);
+const log={sdk:'loading',blocked:false,err:''};
+function diag(){
+ if(out!=='phone')return put('diag','');
+ put('diag','PLAYER '+(devId?'READY':log.sdk)+' · '+(onPhone?'THIS PHONE':'OTHER DEVICE')+(log.blocked?' · BLOCKED BY iOS':'')+(log.err?' · '+log.err:''))}
 const toDevice=path=>usePhone()&&/^\/(play|pause|seek|next|previous)/.test(path)?path+(path.includes('?')?'&':'?')+'device_id='+encodeURIComponent(devId):path;
 const transfer=()=>api('','PUT',{device_ids:[devId],play:true});
 // CRATE DIG calls this inside its own tap, so the sound can be unlocked here
@@ -241,7 +245,7 @@ function loop(ts){
  put('end',trackId?fmt(dur):'--:--');put('info',($('link_state').className?'Spotify connected · ':'')+'SWIPE TO SEEK');
  if(preview!==null){const d=Math.round(preview-now());put('state','SEEK '+(d>=0?'+':'−')+Math.abs(d)+' SEC')}
  else put('state',performance.now()<hold?'SYNCING':'POSITION');
- draw(t);requestAnimationFrame(loop)}
+ diag();draw(t);requestAnimationFrame(loop)}
 const ruler=$('ruler');let drag=null;
 ruler.onpointerdown=e=>{ruler.setPointerCapture(e.pointerId);inertia=0;preview=preview??now();drag={x:e.clientX,t:performance.now(),v:0}};
 ruler.onpointermove=e=>{if(!drag)return;const ds=-(e.clientX-drag.x)/(ruler.clientWidth/SPAN),ts=performance.now();
@@ -266,6 +270,7 @@ $('next').onclick=()=>skip('/next');
 $('play').onclick=()=>{commit();activate();
  // sound is somewhere else (or silent): bring it to this phone
  if(usePhone()&&!onPhone){onPhone=true;playing=true;stamp=performance.now();version++;hold=performance.now()+1500;transfer().catch(e=>say(e.message));setTimeout(sync,1700);return}
+ if(usePhone()&&player?.togglePlay){log.blocked=false;pos=now();stamp=performance.now();playing=!playing;version++;hold=performance.now()+1200;player.togglePlay().catch(e=>say(e.message));setTimeout(sync,1300);return}
  setPlay(!playing)};
 document.querySelector('a.dig').onclick=e=>{e.preventDefault();openCrate()};
 $('back').onclick=()=>{commit();seek(now()-10)};

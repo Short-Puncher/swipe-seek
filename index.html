@@ -44,8 +44,11 @@ button:active{transform:translateY(2px);box-shadow:0 2px 0 var(--carbon)}
 .skip{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .up{min-height:22px}
 #queue{background:var(--lcd);border:1px solid var(--border);border-radius:3px}
-#queue a,#queue p{display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 10px;color:var(--silver);text-decoration:none;font-size:13px}
-#queue a+a{border-top:1px solid #1f2620}
+#queue p{padding:12px 10px;font-size:13px}
+.q{display:flex}
+.q+.q{border-top:1px solid #1f2620}
+.q button{flex:1;min-width:0;display:flex;align-items:center;gap:10px;text-align:left;background:none;box-shadow:none;margin:0;padding:4px 10px;font:13px -apple-system,system-ui,sans-serif;letter-spacing:0}
+.q a{display:flex;align-items:center;justify-content:center;width:44px;color:var(--muted);text-decoration:none}
 #queue i{font:500 12px var(--mono);font-style:normal;color:var(--yellow)}
 #queue span{min-width:0;flex:1}
 #queue b,#queue small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
@@ -133,9 +136,11 @@ async function loadQueue(){
  const id=trackId,line=t=>{const p=document.createElement('p');p.textContent=t;$('queue').replaceChildren(p)};
  try{const d=await api('/queue');if(id!==trackId)return;const q=(d?.queue||[]).slice(0,3);
   if(!q.length)return line('Queue is empty');
-  $('queue').replaceChildren(...q.map((t,n)=>{const a=document.createElement('a'),i=document.createElement('i'),w=document.createElement('span'),b=document.createElement('b'),m=document.createElement('small');
-   a.href=t.external_urls?.spotify||'https://open.spotify.com';a.target='_blank';a.rel='noopener';i.textContent=String(n+1).padStart(2,'0');
-   b.textContent=t.name;m.textContent=(t.artists||[]).map(x=>x.name).join(', ')||t.show?.name||'';w.append(b,m);a.append(i,w);return a}))
+  $('queue').replaceChildren(...q.map((t,n)=>{const r=document.createElement('div'),p=document.createElement('button'),i=document.createElement('i'),w=document.createElement('span'),b=document.createElement('b'),m=document.createElement('small'),a=document.createElement('a');
+   r.className='q';i.textContent=String(n+1).padStart(2,'0');b.textContent=t.name;m.textContent=(t.artists||[]).map(x=>x.name).join(', ')||t.show?.name||'';
+   w.append(b,m);p.append(i,w);p.onclick=()=>jump(n+1);
+   a.href=t.external_urls?.spotify||'https://open.spotify.com';a.target='_blank';a.rel='noopener';a.textContent='↗';a.setAttribute('aria-label','Open in Spotify: '+t.name);
+   r.append(p,a);return r}))
  }catch(e){line('UP NEXT unavailable. Try DISCONNECT, then CONNECT')}}
 async function sync(){
  if(!store.get('rt')||document.hidden)return;
@@ -200,6 +205,11 @@ over.onpointerdown=e=>{over.setPointerCapture(e.pointerId);inertia=0;od=true;op(
 over.onpointermove=e=>{if(od)op(e)};
 over.onpointerup=()=>{od=false;commit()};
 over.onpointercancel=()=>{od=false;preview=null};
+let jumping=false;
+async function jump(n){
+ if(jumping)return;jumping=true;preview=null;inertia=0;drag=null;od=false;version++;hold=performance.now()+n*400+1200;
+ try{for(let k=0;k<n;k++){await api('/next','POST');await new Promise(r=>setTimeout(r,350))}say('')}catch(e){say(e.message)}
+ hold=performance.now()+1000;setTimeout(()=>{jumping=false;sync()},1100)}
 const skip=d=>{preview=null;inertia=0;drag=null;od=false;control(d,'POST')};
 $('prev').onclick=()=>skip('/previous');
 $('next').onclick=()=>skip('/next');

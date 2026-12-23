@@ -79,6 +79,10 @@ footer p{font-size:11px;color:#B1B6C0;text-align:center}
 :root{--mono:'DotGothic16','IBM Plex Mono',ui-monospace,monospace;--label:'DotGothic16',system-ui,sans-serif}
 .case,.case button,.case a,.case .q button,.case .mk .go{font-family:'DotGothic16',ui-monospace,monospace}
 .case *{font-weight:400}
+.out{display:flex;align-items:center;gap:8px;font:600 14px var(--label)}
+.out button{flex:1;font-size:13px;min-height:44px;color:var(--muted)}
+.out button[aria-pressed=true]{background:var(--lime);color:var(--carbon)}
+#crate{position:fixed;left:0;right:0;top:env(safe-area-inset-top);bottom:0;width:100%;height:calc(100% - env(safe-area-inset-top));border:0;background:#111214;z-index:20}
 </style>
 </head>
 <body>
@@ -93,6 +97,7 @@ footer p{font-size:11px;color:#B1B6C0;text-align:center}
 <button id="login" class="lime">CONNECT</button>
 </section>
 <main id="app" hidden>
+<div class="out"><span>SOUND</span><button id="outPhone">THIS PHONE</button><button id="outApp">SPOTIFY APP</button></div>
 <div class="track"><img id="art" alt=""><div class="meta"><div id="song">—</div><p id="artist"></p><a id="link" href="https://open.spotify.com" target="_blank" rel="noopener">OPEN IN SPOTIFY ↗</a></div></div>
 <div class="lcd readout"><div class="top"><span id="state">POSITION</span><span id="total">--:--</span></div><div id="time">--:--.-</div></div>
 <div class="lcd"><canvas id="ruler" aria-label="Seek ruler"></canvas></div>
@@ -127,9 +132,49 @@ async function token(params){
  store.set('at',j.access_token);store.set('exp',Date.now()+(j.expires_in-60)*1000);
  if(j.refresh_token)store.set('rt',j.refresh_token)}
 let refreshing=null;
-async function api(path,method='GET'){
+// in-page playback (Web Playback SDK). 'app' keeps the old remote-control behaviour
+let out=store.get('out')==='app'?'app':'phone',player=null,devId=null,onPhone=false;
+const usePhone=()=>out==='phone'&&!!devId;
+const activate=()=>{if(out==='phone'&&player)player.activateElement?.()};
+async function freshToken(){
  if(Date.now()>+store.get('exp'))await(refreshing??=token({grant_type:'refresh_token',refresh_token:store.get('rt')}).finally(()=>refreshing=null));
- const r=await fetch('https://api.spotify.com/v1/me/player'+path,{method,headers:{Authorization:'Bearer '+store.get('at')}});
+ return store.get('at')}
+function startPlayer(){
+ if(player||out!=='phone'||!store.get('rt'))return;
+ window.onSpotifyWebPlaybackSDKReady=()=>{
+  player=new Spotify.Player({name:'SAMPLE SEEKER',volume:1,getOAuthToken:cb=>freshToken().then(cb).catch(e=>say(e.message))});
+  player.addListener('ready',e=>{devId=e.device_id;say('')});
+  player.addListener('not_ready',()=>{devId=null});
+  player.addListener('player_state_changed',()=>sync());
+  player.addListener('autoplay_failed',()=>say('Tap ▶ PLAY to start the sound'));
+  player.addListener('initialization_error',()=>say('This browser cannot play here. Choose SPOTIFY APP'));
+  player.addListener('authentication_error',()=>say('To play here: DISCONNECT, then CONNECT once'));
+  player.addListener('account_error',()=>say('Playing here needs Spotify Premium'));
+  player.addListener('playback_error',()=>say('Playback failed. Try SPOTIFY APP'));
+  player.connect()};
+ const t=document.createElement('script');t.src='https://sdk.scdn.co/spotify-player.js';t.onerror=()=>say('Player did not load. Choose SPOTIFY APP');document.body.append(t)}
+function showOut(){$('outPhone').setAttribute('aria-pressed',out==='phone');$('outApp').setAttribute('aria-pressed',out==='app')}
+function setOut(v){out=v;store.set('out',v);showOut();say('');
+ if(v==='app'){player?.pause?.();onPhone=false}else{startPlayer();activate()}}
+$('outPhone').onclick=()=>setOut('phone');$('outApp').onclick=()=>setOut('app');
+document.addEventListener('pointerdown',activate,true);
+const toDevice=path=>usePhone()&&/^\/(play|pause|seek|next|previous)/.test(path)?path+(path.includes('?')?'&':'?')+'device_id='+encodeURIComponent(devId):path;
+const transfer=()=>api('','PUT',{device_ids:[devId],play:true});
+// CRATE DIG calls this inside its own tap, so the sound can be unlocked here
+async function seekerPlay(uri){
+ if(!usePhone())return false;
+ activate();version++;hold=performance.now()+1500;
+ const body={context_uri:uri,offset:{position:0},position_ms:0};
+ try{await api('/play','PUT',body)}catch{await new Promise(r=>setTimeout(r,900));await api('/play','PUT',body)}
+ onPhone=true;closeCrate();setTimeout(sync,1600);return true}
+let crate=null;
+function openCrate(){
+ if(!crate){crate=document.createElement('iframe');crate.id='crate';crate.title='CRATE DIG';crate.src='crate.html';document.body.append(crate)}
+ crate.hidden=false;document.body.style.overflow='hidden'}
+function closeCrate(){if(crate)crate.hidden=true;document.body.style.overflow='';if(location.hash)history.replaceState(null,'',REDIRECT);sync()}
+async function api(path,method='GET',body){
+ if(Date.now()>+store.get('exp'))await(refreshing??=token({grant_type:'refresh_token',refresh_token:store.get('rt')}).finally(()=>refreshing=null));
+ const r=await fetch('https://api.spotify.com/v1/me/player'+toDevice(path),{method,headers:{Authorization:'Bearer '+store.get('at'),...(body&&{'Content-Type':'application/json'})},body:body&&JSON.stringify(body)});
  if(r.status===401){store.set('exp',0);throw new Error('Reconnecting…')}
  if(r.status===404)throw new Error('Play a song once in the Spotify app, then come back');
  if(r.status===403)throw new Error('Not allowed. Check Premium and user access');
@@ -152,8 +197,8 @@ async function sync(){
  const v=version;
  try{const d=await api('');
   if(v!==version||performance.now()<hold)return;
-  online(true);
-  if(!d||!d.item){playing=false;say('Play a song in the Spotify app');return}
+  online(true);onPhone=!!devId&&d?.device?.id===devId;
+  if(!d||!d.item){playing=false;say(out==='phone'?'Pick a record in CRATE DIG':'Play a song in the Spotify app');return}
   say('');dur=d.item.duration_ms/1000;pos=d.progress_ms/1000;stamp=performance.now();playing=d.is_playing;
   if(d.item.id!==trackId){trackId=d.item.id;preview=null;inertia=0;drag=null;od=false;
    $('song').textContent=d.item.name;$('artist').textContent=(d.item.artists||[]).map(a=>a.name).join(', ');
@@ -218,7 +263,11 @@ async function jump(n){
 const skip=d=>{preview=null;inertia=0;drag=null;od=false;control(d,'POST')};
 $('prev').onclick=()=>skip('/previous');
 $('next').onclick=()=>skip('/next');
-$('play').onclick=()=>{commit();setPlay(!playing)};
+$('play').onclick=()=>{commit();activate();
+ // sound is somewhere else (or silent): bring it to this phone
+ if(usePhone()&&!onPhone){onPhone=true;playing=true;stamp=performance.now();version++;hold=performance.now()+1500;transfer().catch(e=>say(e.message));setTimeout(sync,1700);return}
+ setPlay(!playing)};
+document.querySelector('a.dig').onclick=e=>{e.preventDefault();openCrate()};
 $('back').onclick=()=>{commit();seek(now()-10)};
 $('fwd').onclick=()=>{commit();seek(now()+10)};
 function renderMarks(){marks.sort((a,b)=>a-b);$('marks').replaceChildren(...marks.map((m,i)=>{
@@ -230,7 +279,7 @@ function renderMarks(){marks.sort((a,b)=>a-b);$('marks').replaceChildren(...mark
 function saveMarks(){if(trackId)store.set('m_'+trackId,JSON.stringify(marks));renderMarks()}
 $('mark').onclick=()=>{const t=preview??now();if(!marks.some(m=>Math.abs(m-t)<1)){marks.push(t);added=t;marks.sort((a,b)=>a-b);saveMarks()}};
 $('clear').onclick=()=>{marks=[];saveMarks()};
-function logout(){online(false);['at','rt','exp','verifier','oauth'].forEach(store.del);$('app').hidden=true;$('setup').hidden=false}
+function logout(){online(false);player?.disconnect?.();player=null;devId=null;['at','rt','exp','verifier','oauth'].forEach(store.del);$('app').hidden=true;$('setup').hidden=false}
 $('logout').onclick=()=>{logout();say('')};
 const b64=a=>btoa(String.fromCharCode(...new Uint8Array(a))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 $('login').onclick=async()=>{store.del('back');const id=$('cid').value.trim();if(!id)return say('Enter your CLIENT ID');
@@ -238,7 +287,7 @@ $('login').onclick=async()=>{store.del('back');const id=$('cid').value.trim();if
  store.set('verifier',verifier);store.set('oauth',state);
  if(store.get('verifier')!==verifier)return say('Storage unavailable. Turn off Private Browsing');
  const challenge=b64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
- location.href='https://accounts.spotify.com/authorize?'+new URLSearchParams({response_type:'code',client_id:id,redirect_uri:REDIRECT,state,scope:'user-read-playback-state user-modify-playback-state user-read-currently-playing user-library-read',code_challenge_method:'S256',code_challenge:challenge})};
+ location.href='https://accounts.spotify.com/authorize?'+new URLSearchParams({response_type:'code',client_id:id,redirect_uri:REDIRECT,state,scope:'user-read-playback-state user-modify-playback-state user-read-currently-playing user-library-read streaming user-read-email user-read-private',code_challenge_method:'S256',code_challenge:challenge})};
 async function start(){
  $('uri').textContent=REDIRECT;$('cid').value=store.get('cid')||'';
  const q=new URLSearchParams(location.search);
@@ -247,6 +296,7 @@ async function start(){
   else say('Connection canceled or failed')
   if(store.get('back')){store.del('back');if(store.get('rt'))return location.replace('crate.html')}}
  const ok=!!store.get('rt');$('app').hidden=!ok;$('setup').hidden=ok;
+ showOut();startPlayer();if(location.hash==='#dig')openCrate();
  sync();setInterval(sync,5000);document.addEventListener('visibilitychange',()=>{sync();if(!document.hidden&&trackId)loadQueue()});requestAnimationFrame(loop)}
 start();
 </script>

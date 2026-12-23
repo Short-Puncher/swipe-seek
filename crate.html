@@ -146,6 +146,8 @@ button:disabled{opacity:.45;cursor:default}
 <footer><p>Tap the jacket to play.<br>Era = Spotify release date.<br>MY SHELF genres = artist tags from MusicBrainz.</p></footer>
 </div>
 <script>
+if(window.parent===window)location.replace('./#dig');
+const host=window.parent!==window&&parent.seekerPlay?parent:null;
 const $=i=>document.getElementById(i),BASE=new URL('./',location.href).href;
 const store={get:k=>{try{return localStorage.getItem('sw_'+k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem('sw_'+k,v)}catch{}},del:k=>{try{localStorage.removeItem('sw_'+k)}catch{}}};
 const say=t=>$('msg').textContent=t||'';
@@ -297,21 +299,22 @@ async function play(){
  if(!album||busy)return;busy=true;say('Loading…');
  const body={context_uri:album.uri,offset:{position:0},position_ms:0};
  try{
+  if(host&&await host.seekerPlay(album.uri)){say('');busy=false;return}
   try{await api('/player/play','PUT',body)}
   catch(e){if(e.status!==404)throw e;
    const d=(await api('/player/devices')).devices||[],t=d.find(x=>x.type==='Smartphone'&&!x.is_restricted)||d.find(x=>!x.is_restricted);
    if(!t)throw new Error('Spotify is asleep. Tap SPOTIFY ↗, then come back and tap the jacket');
    await api('/player/play?device_id='+encodeURIComponent(t.id),'PUT',body)}
-  location.href='./'
+  if(host){say('');host.closeCrate()}else location.href='./'
  }catch(e){say(e.status===403?'Not allowed. Check Premium and user access':e.message)}
  busy=false}
 $('screen').onclick=$('open').onclick=play;
 const b64=a=>btoa(String.fromCharCode(...new Uint8Array(a))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-$('login').onclick=async()=>{const id=store.get('cid');if(!id)return location.href='./';
+$('login').onclick=async()=>{const id=store.get('cid');if(!id)return host?host.closeCrate():location.href='./';
  const verifier=b64(crypto.getRandomValues(new Uint8Array(64))),state=b64(crypto.getRandomValues(new Uint8Array(16)));
  store.set('verifier',verifier);store.set('oauth',state);store.set('back','crate');
  const challenge=b64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
- location.href='https://accounts.spotify.com/authorize?'+new URLSearchParams({response_type:'code',client_id:id,redirect_uri:BASE,state,scope:'user-read-playback-state user-modify-playback-state user-read-currently-playing user-library-read',code_challenge_method:'S256',code_challenge:challenge})};
+ top.location.href='https://accounts.spotify.com/authorize?'+new URLSearchParams({response_type:'code',client_id:id,redirect_uri:BASE,state,scope:'user-read-playback-state user-modify-playback-state user-read-currently-playing user-library-read streaming user-read-email user-read-private',code_challenge_method:'S256',code_challenge:challenge})};
 try{const a=JSON.parse(store.get('pick'));if(a)show(a)}catch{}
 function openShelf(){if(src==='mine'&&store.get('rt'))loadLibrary().catch(e=>{if(e.status===403)needLogin('CONNECT once more to allow reading your albums');else say(e.message)})}
 const sources=[['ALL SPOTIFY','all'],['MY SHELF','mine']].map(([n,v])=>{const b=document.createElement('button');b.textContent=n;b.setAttribute('aria-pressed',src===v);
@@ -321,6 +324,7 @@ chips('eras',ERAS.map(x=>x[0]),'e');chips('genres',GENRES.map(x=>x[0]),'g');coun
 if(store.get('rt')){online(true);openShelf()}
 else needLogin('Connect Spotify to open your shelf');
 addEventListener('pageshow',()=>busy=false);
+document.querySelector('.row a[href="./"]').onclick=e=>{if(host){e.preventDefault();host.closeCrate()}};
 </script>
 </body>
 </html>

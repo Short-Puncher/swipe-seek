@@ -2,51 +2,92 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>スワイプ頭出し</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111214">
+<title>CUE DECK</title>
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600&family=IBM+Plex+Mono:wght@500&display=swap">
 <style>
-:root{--bg:#f4efe6;--fg:#1f2524;--sub:#6b6f6c;--card:#e8e1d3;--acc:#2f7d78}
-@media (prefers-color-scheme:dark){:root{--bg:#141716;--fg:#ece7dc;--sub:#989d99;--card:#222826;--acc:#66bdb6}}
-*{box-sizing:border-box;margin:0}
-body{background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif;padding:20px 16px;max-width:520px;margin:auto;-webkit-user-select:none;user-select:none}
-button,label.btn{font:inherit;color:var(--fg);background:var(--card);border:0;border-radius:12px;min-height:52px;padding:0 14px;cursor:pointer;touch-action:manipulation}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+:root{color-scheme:dark;--carbon:#111214;--chassis:#303338;--lcd:#0C100D;--silver:#E1E4E8;--muted:#B1B6C0;--lime:#AAFF00;--pink:#FF005C;--blue:#003CFF;--yellow:#FFE600;--delete:#8EA5FF;--marker-row:#202226;--border:#484D53;--lcd-muted:#8DAB70;--minor-tick:#50623C;--mono:'IBM Plex Mono',ui-monospace,monospace;--label:'Barlow Semi Condensed',system-ui,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html{background:#111214}
+body{color:#E1E4E8;font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;max-width:430px;margin:auto;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));-webkit-user-select:none;user-select:none}
+.case{background:var(--chassis);border:1px solid #484D53;border-radius:7px;padding:12px;display:flex;flex-direction:column;gap:9px}
+#app{display:flex;flex-direction:column;gap:9px}
+header{display:flex;justify-content:space-between;align-items:center;min-height:28px;font:600 18px var(--label);letter-spacing:.12em}
+#link_state{font-size:12px;color:#B1B6C0;display:flex;align-items:center;gap:6px}
+#led{width:7px;height:7px;background:#6a6f76}
+.on #led{background:var(--lime);box-shadow:0 0 6px var(--lime)}
+#msg{font-size:12px;color:var(--yellow);line-height:1.5}
+#msg:empty{display:none}
+.track{display:flex;gap:10px;align-items:center;background:#202226;border:1px solid #484D53;border-radius:4px;padding:10px;min-height:84px}
+#art{width:60px;height:60px;object-fit:contain;flex:none}
+#art:not([src]),#art[src=""]{visibility:hidden}
+.meta{min-width:0;flex:1}
+#song,#artist{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#song{font-size:15px;font-weight:600}
+#artist{font-size:12px;color:#B1B6C0}
+#link{display:inline-flex;align-items:center;min-height:44px;margin:-6px 0 -12px;font-size:12px;color:#E1E4E8}
+.lcd{position:relative;background:var(--lcd);border:1px solid #484D53;border-radius:3px}
+.lcd::after{content:"";position:absolute;inset:0;box-shadow:inset 0 2px 8px #000a;pointer-events:none}
+.readout{padding:5px 10px 6px;text-align:center;color:var(--lime);font-family:var(--mono);font-variant-numeric:tabular-nums}
+.top{display:flex;justify-content:space-between;font-size:11px;color:var(--lcd-muted)}
+#state{color:var(--lime);min-height:15px}
+#time{font-size:46px;line-height:1.15;font-weight:500}
+#ruler{display:block;width:100%;height:124px;touch-action:none;cursor:grab}
+#over{display:block;width:100%;height:44px;touch-action:none}
+button{font:600 17px var(--label);letter-spacing:.04em;border:0;border-radius:3px;min-height:48px;min-width:44px;cursor:pointer;touch-action:manipulation;color:#E1E4E8;background:#202226;box-shadow:0 4px 0 var(--carbon);margin-bottom:4px;transition:transform 70ms,box-shadow 70ms}
+button:active{transform:translateY(2px);box-shadow:0 2px 0 var(--carbon)}
+:focus-visible{outline:2px solid #E1E4E8;outline-offset:2px}
+.transport{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.transport button{min-height:66px;padding:0 4px}
+.pink{background:var(--pink);color:var(--carbon)}
+.lime{background:var(--lime);color:var(--carbon)}
+.blue{background:var(--blue);color:#fff;width:100%}
+#marks{display:flex;flex-direction:column;gap:6px}
+.mk{display:flex;background:#202226;border:1px solid #484D53;border-radius:3px}
+.mk button{background:none;box-shadow:none;margin:0;min-height:44px}
+.mk .go{flex:1;text-align:left;padding:0 12px;font:500 15px var(--mono);font-variant-numeric:tabular-nums}
+.mk .go b{background:var(--yellow);color:#000;display:inline-block;padding:1px 6px;margin-right:16px;font-weight:500}
+.mk .del{width:48px;color:var(--delete);font-size:22px}
+.mk.new{animation:flash .2s}
+@keyframes flash{from{background:#6b5a1c}}
+.sub{width:100%;font-size:14px;color:#B1B6C0}
+#clear{color:var(--delete);width:auto;background:none;box-shadow:none;margin:0;min-height:44px;padding:0 6px}
+.memo{display:flex;justify-content:space-between;align-items:center;font:600 14px var(--label);letter-spacing:.1em}
+.ends{display:flex;justify-content:space-between;font:500 11px var(--mono);color:var(--muted);margin-top:-14px}
+footer p{font-size:11px;color:#B1B6C0;text-align:center}
+#setup{display:flex;flex-direction:column;gap:10px;font-size:13px;line-height:1.6}
+#setup .lcd{padding:14px;color:var(--lime);font:500 14px var(--mono);text-align:center}
+#uri{word-break:break-all;-webkit-user-select:text;user-select:text}
+#cid{width:100%;font:500 16px var(--mono);padding:12px;border-radius:3px;border:1px solid #484D53;background:var(--lcd);color:var(--lime);-webkit-user-select:text;user-select:text}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<style>h1{font-size:17px}p{font-size:13px;color:var(--sub);margin-top:4px}
-#time{font-size:52px;text-align:center;font-variant-numeric:tabular-nums;margin:20px 0 2px}
-#state{text-align:center;font-size:13px;color:var(--sub);min-height:20px}
-#ruler{display:block;width:100%;height:200px;background:var(--card);border-radius:16px;touch-action:none;margin-top:10px;cursor:grab}
-#over{display:block;width:100%;height:36px;touch-action:none;margin-top:12px}
-.row{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:10px;margin-top:12px}
-#marks{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.btn{display:flex;align-items:center;justify-content:center;margin-top:16px}
-input[type=file]{position:absolute;opacity:0;width:1px;height:1px}</style>
-<h1>スワイプ頭出し</h1>
-<section id="setup" hidden>
-<p>Spotify for Developersで発行したClient IDを入力してください。</p>
-<p>Redirect URI：<b id="uri" style="-webkit-user-select:text;user-select:text;word-break:break-all"></b></p>
-<input id="cid" placeholder="Client ID" autocapitalize="off" autocorrect="off" style="width:100%;font:inherit;padding:14px;margin-top:10px;border-radius:12px;border:0;background:var(--card);color:var(--fg);-webkit-user-select:text;user-select:text">
-<button id="login" class="btn" style="width:100%">Spotifyに接続</button>
-</section>
+<div class="case">
+<header><h1 style="font:inherit">CUE DECK</h1><span id="link_state"><span id="led"></span><span id="link_text">OFFLINE</span></span></header>
 <p id="msg" role="status"></p>
+<section id="setup" hidden>
+<div class="lcd">NOT CONNECTED</div>
+<p>Enter the Client ID from Spotify for Developers.</p>
+<p>Redirect URI: <b id="uri"></b></p>
+<input id="cid" placeholder="CLIENT ID" autocapitalize="off" autocorrect="off" aria-label="CLIENT ID">
+<button id="login" class="lime">CONNECT</button>
+</section>
 <main id="app" hidden>
-<div style="display:flex;gap:12px;align-items:center;margin-top:12px">
-<img id="art" alt="" width="64" height="64" style="background:var(--card)">
-<div style="min-width:0"><div id="song">—</div><p id="artist"></p><a id="link" target="_blank" rel="noopener" style="font-size:13px;color:var(--acc)">Spotifyで開く</a></div>
-</div>
-<div id="time">0:00</div>
-<div id="state"></div>
-<canvas id="ruler" aria-label="再生位置の目盛り"></canvas>
-<canvas id="over" aria-label="曲全体"></canvas>
-<div class="row"><button id="back">−10秒</button><button id="play">再生</button><button id="fwd">+10秒</button></div>
-<div class="row" style="grid-template-columns:1fr"><button id="mark">この位置にマーカー</button></div>
+<div class="track"><img id="art" alt=""><div class="meta"><div id="song">—</div><p id="artist"></p><a id="link" href="https://open.spotify.com" target="_blank" rel="noopener">OPEN IN SPOTIFY ↗</a></div></div>
+<div class="lcd readout"><div class="top"><span id="state">POSITION</span><span id="total">--:--</span></div><div id="time">--:--.-</div></div>
+<div class="lcd"><canvas id="ruler" aria-label="Seek ruler"></canvas></div>
+<canvas id="over" aria-label="Track progress"></canvas>
+<div class="ends"><span>0:00</span><span id="end">--:--</span></div>
+<div class="transport"><button id="back" class="pink">−10 SEC</button><button id="play" class="lime">▶ PLAY</button><button id="fwd" class="pink">+10 SEC</button></div>
+<button id="mark" class="blue">＋ ADD MARKER</button>
+<div class="memo"><span>MARKER MEMORY</span><button id="clear">CLEAR ALL</button></div>
 <div id="marks"></div>
-<button id="clear" class="btn" style="width:100%">この曲のマーカーを消す</button>
-<button id="logout" class="btn" style="width:100%">接続を解除</button>
-<p>1画面ぶんのスワイプで約30秒動きます。指を離すと反映します。</p>
+<footer><p id="info">SWIPE TO SEEK</p><button id="logout" class="sub">DISCONNECT</button></footer>
 </main>
+</div>
 <script>const $=i=>document.getElementById(i),SPAN=30,REDIRECT=location.origin+location.pathname;
 const store={get:k=>{try{return localStorage.getItem('sw_'+k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem('sw_'+k,v)}catch{}},del:k=>{try{localStorage.removeItem('sw_'+k)}catch{}}};
 let dur=1,pos=0,stamp=0,playing=false,preview=null,marks=[],trackId=null,last=performance.now(),inertia=0,hold=0,version=0;
@@ -54,6 +95,10 @@ const clamp=t=>Math.max(0,Math.min(dur,t));
 const fmt=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 const now=()=>clamp(pos+(playing?(performance.now()-stamp)/1000:0));
 const say=t=>$('msg').textContent=t||'';
+const fmtT=t=>{const d=Math.floor(t*10);return String(Math.floor(d/600)).padStart(2,'0')+':'+String(Math.floor(d/10)%60).padStart(2,'0')+'.'+d%10};
+const put=(i,t)=>{if($(i).textContent!==t)$(i).textContent=t};
+function online(v){$('link_state').className=v?'on':'';put('link_text',v?'ONLINE':'OFFLINE')}
+let added=null;
 async function token(params){
  const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:store.get('cid'),...params})});
  const j=await r.json();
@@ -64,11 +109,11 @@ let refreshing=null;
 async function api(path,method='GET'){
  if(Date.now()>+store.get('exp'))await(refreshing??=token({grant_type:'refresh_token',refresh_token:store.get('rt')}).finally(()=>refreshing=null));
  const r=await fetch('https://api.spotify.com/v1/me/player'+path,{method,headers:{Authorization:'Bearer '+store.get('at')}});
- if(r.status===401){store.set('exp',0);throw new Error('再接続しています')}
- if(r.status===404)throw new Error('Spotifyアプリで一度再生してから戻ってください');
- if(r.status===403)throw new Error('操作できません。Premiumと利用者登録を確認してください');
- if(r.status===429)throw new Error('操作が多すぎます。少し待ってください');
- if(!r.ok)throw new Error('エラー '+r.status);
+ if(r.status===401){store.set('exp',0);throw new Error('Reconnecting…')}
+ if(r.status===404)throw new Error('Play a song once in the Spotify app, then come back');
+ if(r.status===403)throw new Error('Not allowed. Check Premium and user access');
+ if(r.status===429)throw new Error('Too many requests. Please wait');
+ if(!r.ok)throw new Error('Error '+r.status);
  if(method==='GET'&&r.status===200)return r.json();
  return null}
 async function sync(){
@@ -76,13 +121,14 @@ async function sync(){
  const v=version;
  try{const d=await api('');
   if(v!==version||performance.now()<hold)return;
-  if(!d||!d.item){playing=false;say('Spotifyアプリで曲を再生してください');return}
+  online(true);
+  if(!d||!d.item){playing=false;say('Play a song in the Spotify app');return}
   say('');dur=d.item.duration_ms/1000;pos=d.progress_ms/1000;stamp=performance.now();playing=d.is_playing;
   if(d.item.id!==trackId){trackId=d.item.id;preview=null;inertia=0;drag=null;od=false;
    $('song').textContent=d.item.name;$('artist').textContent=(d.item.artists||[]).map(a=>a.name).join(', ');
    $('art').src=d.item.album?.images?.at(-1)?.url||'';$('link').href=d.item.external_urls?.spotify||'https://open.spotify.com';
    marks=JSON.parse(store.get('m_'+trackId)||'[]');renderMarks()}
- }catch(e){say(e.message)}}
+ }catch(e){online(false);say(e.message)}}
 async function control(path){
  version++;hold=performance.now()+1200;
  try{await api(path,'PUT');say('')}catch(e){hold=0;say(e.message)}
@@ -90,34 +136,35 @@ async function control(path){
 function seek(t){t=clamp(t);pos=t;stamp=performance.now();control('/seek?position_ms='+Math.round(Math.min(t,dur-1)*1000))}
 function setPlay(v){pos=now();stamp=performance.now();playing=v;control(v?'/play':'/pause')}
 function commit(){if(preview!==null){seek(preview);preview=null}inertia=0}
-function css(n){return getComputedStyle(document.documentElement).getPropertyValue(n)}
 function fit(c){const r=c.getBoundingClientRect(),d=devicePixelRatio||1;
- if(c.width!==Math.round(r.width*d)){c.width=Math.round(r.width*d);c.height=Math.round(r.height*d)}
+ if(c.width!==Math.round(r.width*d)||c.height!==Math.round(r.height*d)){c.width=Math.round(r.width*d);c.height=Math.round(r.height*d)}
  const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,r.width,r.height);return[g,r.width,r.height]}
 function draw(t){
  if($('app').hidden)return;
- let[g,w,h]=fit($('ruler'));const pps=w/SPAN,x=s=>w/2+(s-t)*pps;
- g.font='12px system-ui';g.textAlign='center';
- for(let s=Math.max(0,Math.floor(t-SPAN/2));s<=Math.min(dur,t+SPAN/2);s++){
-  const big=s%10===0,mid=s%5===0,len=big?80:mid?52:28;
-  g.fillStyle=css(big?'--fg':'--sub');g.fillRect(x(s)-1,(h-len)/2,2,len);
-  if(mid)g.fillText(fmt(s),x(s),h-22)}
- g.fillStyle=css('--acc');
- marks.forEach((m,i)=>{g.fillRect(x(m)-2,30,4,h-70);g.fillText('M'+(i+1),x(m),20)});
- g.fillStyle='#d9653b';g.fillRect(w/2-2,8,4,h-16);
- [g,w,h]=fit($('over'));
- g.fillStyle=css('--card');g.fillRect(0,14,w,8);
- g.fillStyle=css('--acc');g.fillRect(0,14,w*t/dur,8);
- marks.forEach(m=>g.fillRect(w*m/dur-1,6,3,24));
- g.fillStyle='#d9653b';g.fillRect(w*t/dur-2,4,4,28)}
+ let[g,w,h]=fit($('ruler'));const pps=w/SPAN,x=s=>w/2+(s-t)*pps,mid=h/2;
+ if(trackId){g.font="500 11px 'IBM Plex Mono',monospace";g.textAlign='center';
+  for(let n=Math.max(0,Math.ceil((t-SPAN/2)*2));n<=Math.floor(Math.min(dur,t+SPAN/2)*2);n++){
+   const s=n/2,big=n%10===0,one=n%2===0,len=big?36:one?23:12;
+   g.fillStyle=big||one?'#AAFF00':'#50623C';g.fillRect(x(s)-.6,mid-len/2,1.2,len);
+   if(big){g.fillStyle='#8DAB70';g.fillText(fmt(s),x(s),h-14)}}
+  marks.forEach((m,i)=>{const px=x(m);g.fillStyle='#FFE600';for(let y=24;y<h-32;y+=7)g.fillRect(px-1,y,2,3);
+   g.fillRect(px-10,9,20,14);g.fillStyle='#000';g.fillText(String(i+1).padStart(2,'0'),px,20)})}
+ g.fillStyle='#FFE600';g.fillRect(w/2-1.2,6,2.4,h-10);
+ g.beginPath();g.moveTo(w/2-7,0);g.lineTo(w/2+7,0);g.lineTo(w/2,10);g.fill();
+ [g,w,h]=fit($('over'));const p=trackId?t/dur:0,y=h/2-2.5;
+ g.fillStyle='#111214';g.fillRect(0,y,w,5);
+ g.fillStyle='#FF005C';g.fillRect(0,y,w*p,5);
+ if(trackId){g.fillStyle='#FFE600';marks.forEach(m=>g.fillRect(w*m/dur-1,y-7,2,7));
+  g.fillStyle='#FF005C';g.fillRect(Math.max(0,Math.min(w-10,w*p-5)),h/2-9,10,18)}}
 function loop(ts){
  const dt=Math.min(.05,(ts-last)/1000);last=ts;
  if(inertia){preview=clamp(preview+inertia*dt);inertia*=Math.pow(.04,dt);if(Math.abs(inertia)<2||preview<=0||preview>=dur)commit()}
  const t=preview??now();
- $('time').textContent=fmt(t);
- $('play').textContent=playing?'一時停止':'再生';
- if(preview!==null){const d=Math.round(preview-now());$('state').textContent='離すと移動（'+(d>=0?'+':'−')+Math.abs(d)+'秒）'}
- else $('state').textContent='';
+ put('time',trackId?fmtT(t):'--:--.-');put('total',trackId?fmt(dur):'--:--');
+ put('play',playing?'❚❚ PAUSE':'▶ PLAY');
+ put('end',trackId?fmt(dur):'--:--');put('info',($('link_state').className?'Spotify connected · ':'')+'SWIPE TO SEEK');
+ if(preview!==null){const d=Math.round(preview-now());put('state','SEEK '+(d>=0?'+':'−')+Math.abs(d)+' SEC')}
+ else put('state',performance.now()<hold?'SYNCING':'POSITION');
  draw(t);requestAnimationFrame(loop)}
 const ruler=$('ruler');let drag=null;
 ruler.onpointerdown=e=>{ruler.setPointerCapture(e.pointerId);inertia=0;preview=preview??now();drag={x:e.clientX,t:performance.now(),v:0}};
@@ -135,17 +182,22 @@ over.onpointercancel=()=>{od=false;preview=null};
 $('play').onclick=()=>{commit();setPlay(!playing)};
 $('back').onclick=()=>{commit();seek(now()-10)};
 $('fwd').onclick=()=>{commit();seek(now()+10)};
-function renderMarks(){$('marks').replaceChildren(...marks.map((m,i)=>{const b=document.createElement('button');b.textContent='M'+(i+1)+'  '+fmt(m);b.onclick=()=>{preview=null;inertia=0;seek(m)};return b}))}
+function renderMarks(){marks.sort((a,b)=>a-b);$('marks').replaceChildren(...marks.map((m,i)=>{
+ const w=document.createElement('div'),b=document.createElement('button'),x=document.createElement('button'),n=String(i+1).padStart(2,'0');
+ w.className='mk'+(m===added?' new':'');b.className='go';x.className='del';
+ const num=document.createElement('b');num.textContent=n;b.append(num,fmt(m));b.onclick=()=>{preview=null;inertia=0;seek(m)};
+ x.textContent='×';x.setAttribute('aria-label','Delete marker '+n);x.onclick=()=>{marks.splice(i,1);saveMarks()};
+ w.append(b,x);return w}));added=null}
 function saveMarks(){if(trackId)store.set('m_'+trackId,JSON.stringify(marks));renderMarks()}
-$('mark').onclick=()=>{const t=preview??now();if(!marks.some(m=>Math.abs(m-t)<1)){marks.push(t);marks.sort((a,b)=>a-b);saveMarks()}};
+$('mark').onclick=()=>{const t=preview??now();if(!marks.some(m=>Math.abs(m-t)<1)){marks.push(t);added=t;marks.sort((a,b)=>a-b);saveMarks()}};
 $('clear').onclick=()=>{marks=[];saveMarks()};
-function logout(){['at','rt','exp','verifier','oauth'].forEach(store.del);$('app').hidden=true;$('setup').hidden=false}
+function logout(){online(false);['at','rt','exp','verifier','oauth'].forEach(store.del);$('app').hidden=true;$('setup').hidden=false}
 $('logout').onclick=()=>{logout();say('')};
 const b64=a=>btoa(String.fromCharCode(...new Uint8Array(a))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-$('login').onclick=async()=>{const id=$('cid').value.trim();if(!id)return say('Client IDを入力してください');
+$('login').onclick=async()=>{const id=$('cid').value.trim();if(!id)return say('Enter your CLIENT ID');
  store.set('cid',id);const verifier=b64(crypto.getRandomValues(new Uint8Array(64))),state=b64(crypto.getRandomValues(new Uint8Array(16)));
  store.set('verifier',verifier);store.set('oauth',state);
- if(store.get('verifier')!==verifier)return say('このブラウザは保存ができません。プライベートブラウズを解除してください');
+ if(store.get('verifier')!==verifier)return say('Storage unavailable. Turn off Private Browsing');
  const challenge=b64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
  location.href='https://accounts.spotify.com/authorize?'+new URLSearchParams({response_type:'code',client_id:id,redirect_uri:REDIRECT,state,scope:'user-read-playback-state user-modify-playback-state',code_challenge_method:'S256',code_challenge:challenge})};
 async function start(){
@@ -153,7 +205,7 @@ async function start(){
  const q=new URLSearchParams(location.search);
  if(q.has('code')||q.has('error')){history.replaceState(null,'',REDIRECT);
   if(q.get('code')&&q.get('state')===store.get('oauth'))try{await token({grant_type:'authorization_code',code:q.get('code'),redirect_uri:REDIRECT,code_verifier:store.get('verifier')})}catch(e){say(e.message)}
-  else say('接続がキャンセルされたか、失敗しました')}
+  else say('Connection canceled or failed')}
  const ok=!!store.get('rt');$('app').hidden=!ok;$('setup').hidden=ok;
  sync();setInterval(sync,5000);document.addEventListener('visibilitychange',sync);requestAnimationFrame(loop)}
 start();

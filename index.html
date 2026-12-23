@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>スワイプ頭出し</title>
+<style>
+:root{--bg:#f4efe6;--fg:#1f2524;--sub:#6b6f6c;--card:#e8e1d3;--acc:#2f7d78}
+@media (prefers-color-scheme:dark){:root{--bg:#141716;--fg:#ece7dc;--sub:#989d99;--card:#222826;--acc:#66bdb6}}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif;padding:20px 16px;max-width:520px;margin:auto;-webkit-user-select:none;user-select:none}
+button,label.btn{font:inherit;color:var(--fg);background:var(--card);border:0;border-radius:12px;min-height:52px;padding:0 14px;cursor:pointer;touch-action:manipulation}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>h1{font-size:17px}p{font-size:13px;color:var(--sub);margin-top:4px}
+#time{font-size:52px;text-align:center;font-variant-numeric:tabular-nums;margin:20px 0 2px}
+#state{text-align:center;font-size:13px;color:var(--sub);min-height:20px}
+#ruler{display:block;width:100%;height:200px;background:var(--card);border-radius:16px;touch-action:none;margin-top:10px;cursor:grab}
+#over{display:block;width:100%;height:36px;touch-action:none;margin-top:12px}
+.row{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:10px;margin-top:12px}
+#marks{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.btn{display:flex;align-items:center;justify-content:center;margin-top:16px}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}</style>
+<h1>スワイプ頭出し</h1>
+<section id="setup" hidden>
+<p>Spotify for Developersで発行したClient IDを入力してください。</p>
+<p>Redirect URI：<b id="uri" style="-webkit-user-select:text;user-select:text;word-break:break-all"></b></p>
+<input id="cid" placeholder="Client ID" autocapitalize="off" autocorrect="off" style="width:100%;font:inherit;padding:14px;margin-top:10px;border-radius:12px;border:0;background:var(--card);color:var(--fg);-webkit-user-select:text;user-select:text">
+<button id="login" class="btn" style="width:100%">Spotifyに接続</button>
+</section>
+<p id="msg" role="status"></p>
+<main id="app" hidden>
+<div style="display:flex;gap:12px;align-items:center;margin-top:12px">
+<img id="art" alt="" width="64" height="64" style="background:var(--card)">
+<div style="min-width:0"><div id="song">—</div><p id="artist"></p><a id="link" target="_blank" rel="noopener" style="font-size:13px;color:var(--acc)">Spotifyで開く</a></div>
+</div>
+<div id="time">0:00</div>
+<div id="state"></div>
+<canvas id="ruler" aria-label="再生位置の目盛り"></canvas>
+<canvas id="over" aria-label="曲全体"></canvas>
+<div class="row"><button id="back">−10秒</button><button id="play">再生</button><button id="fwd">+10秒</button></div>
+<div class="row" style="grid-template-columns:1fr"><button id="mark">この位置にマーカー</button></div>
+<div id="marks"></div>
+<button id="clear" class="btn" style="width:100%">この曲のマーカーを消す</button>
+<button id="logout" class="btn" style="width:100%">接続を解除</button>
+<p>1画面ぶんのスワイプで約30秒動きます。指を離すと反映します。</p>
+</main>
+<script>const $=i=>document.getElementById(i),SPAN=30,REDIRECT=location.origin+location.pathname;
+const store={get:k=>{try{return localStorage.getItem('sw_'+k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem('sw_'+k,v)}catch{}},del:k=>{try{localStorage.removeItem('sw_'+k)}catch{}}};
+let dur=1,pos=0,stamp=0,playing=false,preview=null,marks=[],trackId=null,last=performance.now(),inertia=0,hold=0,version=0;
+const clamp=t=>Math.max(0,Math.min(dur,t));
+const fmt=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+const now=()=>clamp(pos+(playing?(performance.now()-stamp)/1000:0));
+const say=t=>$('msg').textContent=t||'';
+async function token(params){
+ const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:store.get('cid'),...params})});
+ const j=await r.json();
+ if(!r.ok){if(j.error==='invalid_grant')logout();throw new Error(j.error_description||j.error)}
+ store.set('at',j.access_token);store.set('exp',Date.now()+(j.expires_in-60)*1000);
+ if(j.refresh_token)store.set('rt',j.refresh_token)}
+let refreshing=null;
+async function api(path,method='GET'){
+ if(Date.now()>+store.get('exp'))await(refreshing??=token({grant_type:'refresh_token',refresh_token:store.get('rt')}).finally(()=>refreshing=null));
+ const r=await fetch('https://api.spotify.com/v1/me/player'+path,{method,headers:{Authorization:'Bearer '+store.get('at')}});
+ if(r.status===401){store.set('exp',0);throw new Error('再接続しています')}
+ if(r.status===404)throw new Error('Spotifyアプリで一度再生してから戻ってください');
+ if(r.status===403)throw new Error('操作できません。Premiumと利用者登録を確認してください');
+ if(r.status===429)throw new Error('操作が多すぎます。少し待ってください');
+ if(!r.ok)throw new Error('エラー '+r.status);
+ if(method==='GET'&&r.status===200)return r.json();
+ return null}
+async function sync(){
+ if(!store.get('rt')||document.hidden)return;
+ const v=version;
+ try{const d=await api('');
+  if(v!==version||performance.now()<hold)return;
+  if(!d||!d.item){playing=false;say('Spotifyアプリで曲を再生してください');return}
+  say('');dur=d.item.duration_ms/1000;pos=d.progress_ms/1000;stamp=performance.now();playing=d.is_playing;
+  if(d.item.id!==trackId){trackId=d.item.id;preview=null;inertia=0;drag=null;od=false;
+   $('song').textContent=d.item.name;$('artist').textContent=(d.item.artists||[]).map(a=>a.name).join(', ');
+   $('art').src=d.item.album?.images?.at(-1)?.url||'';$('link').href=d.item.external_urls?.spotify||'https://open.spotify.com';
+   marks=JSON.parse(store.get('m_'+trackId)||'[]');renderMarks()}
+ }catch(e){say(e.message)}}
+async function control(path){
+ version++;hold=performance.now()+1200;
+ try{await api(path,'PUT');say('')}catch(e){hold=0;say(e.message)}
+ setTimeout(sync,1300)}
+function seek(t){t=clamp(t);pos=t;stamp=performance.now();control('/seek?position_ms='+Math.round(Math.min(t,dur-1)*1000))}
+function setPlay(v){pos=now();stamp=performance.now();playing=v;control(v?'/play':'/pause')}
+function commit(){if(preview!==null){seek(preview);preview=null}inertia=0}
+function css(n){return getComputedStyle(document.documentElement).getPropertyValue(n)}
+function fit(c){const r=c.getBoundingClientRect(),d=devicePixelRatio||1;
+ if(c.width!==Math.round(r.width*d)){c.width=Math.round(r.width*d);c.height=Math.round(r.height*d)}
+ const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,r.width,r.height);return[g,r.width,r.height]}
+function draw(t){
+ if($('app').hidden)return;
+ let[g,w,h]=fit($('ruler'));const pps=w/SPAN,x=s=>w/2+(s-t)*pps;
+ g.font='12px system-ui';g.textAlign='center';
+ for(let s=Math.max(0,Math.floor(t-SPAN/2));s<=Math.min(dur,t+SPAN/2);s++){
+  const big=s%10===0,mid=s%5===0,len=big?80:mid?52:28;
+  g.fillStyle=css(big?'--fg':'--sub');g.fillRect(x(s)-1,(h-len)/2,2,len);
+  if(mid)g.fillText(fmt(s),x(s),h-22)}
+ g.fillStyle=css('--acc');
+ marks.forEach((m,i)=>{g.fillRect(x(m)-2,30,4,h-70);g.fillText('M'+(i+1),x(m),20)});
+ g.fillStyle='#d9653b';g.fillRect(w/2-2,8,4,h-16);
+ [g,w,h]=fit($('over'));
+ g.fillStyle=css('--card');g.fillRect(0,14,w,8);
+ g.fillStyle=css('--acc');g.fillRect(0,14,w*t/dur,8);
+ marks.forEach(m=>g.fillRect(w*m/dur-1,6,3,24));
+ g.fillStyle='#d9653b';g.fillRect(w*t/dur-2,4,4,28)}
+function loop(ts){
+ const dt=Math.min(.05,(ts-last)/1000);last=ts;
+ if(inertia){preview=clamp(preview+inertia*dt);inertia*=Math.pow(.04,dt);if(Math.abs(inertia)<2||preview<=0||preview>=dur)commit()}
+ const t=preview??now();
+ $('time').textContent=fmt(t);
+ $('play').textContent=playing?'一時停止':'再生';
+ if(preview!==null){const d=Math.round(preview-now());$('state').textContent='離すと移動（'+(d>=0?'+':'−')+Math.abs(d)+'秒）'}
+ else $('state').textContent='';
+ draw(t);requestAnimationFrame(loop)}
+const ruler=$('ruler');let drag=null;
+ruler.onpointerdown=e=>{ruler.setPointerCapture(e.pointerId);inertia=0;preview=preview??now();drag={x:e.clientX,t:performance.now(),v:0}};
+ruler.onpointermove=e=>{if(!drag)return;const ds=-(e.clientX-drag.x)/(ruler.clientWidth/SPAN),ts=performance.now();
+ preview=clamp(preview+ds);drag.v=ds/Math.max(8,ts-drag.t)*1000;drag.x=e.clientX;drag.t=ts};
+ruler.onpointerup=()=>{if(!drag)return;const fast=performance.now()-drag.t<80&&Math.abs(drag.v)>25;
+ if(fast)inertia=Math.max(-240,Math.min(240,drag.v*1.5));else commit();drag=null};
+ruler.onpointercancel=()=>{drag=null;preview=null};
+const over=$('over');let od=false;
+const op=e=>{const r=over.getBoundingClientRect();preview=clamp((e.clientX-r.left)/r.width*dur)};
+over.onpointerdown=e=>{over.setPointerCapture(e.pointerId);inertia=0;od=true;op(e)};
+over.onpointermove=e=>{if(od)op(e)};
+over.onpointerup=()=>{od=false;commit()};
+over.onpointercancel=()=>{od=false;preview=null};
+$('play').onclick=()=>{commit();setPlay(!playing)};
+$('back').onclick=()=>{commit();seek(now()-10)};
+$('fwd').onclick=()=>{commit();seek(now()+10)};
+function renderMarks(){$('marks').replaceChildren(...marks.map((m,i)=>{const b=document.createElement('button');b.textContent='M'+(i+1)+'  '+fmt(m);b.onclick=()=>{preview=null;inertia=0;seek(m)};return b}))}
+function saveMarks(){if(trackId)store.set('m_'+trackId,JSON.stringify(marks));renderMarks()}
+$('mark').onclick=()=>{const t=preview??now();if(!marks.some(m=>Math.abs(m-t)<1)){marks.push(t);marks.sort((a,b)=>a-b);saveMarks()}};
+$('clear').onclick=()=>{marks=[];saveMarks()};
+function logout(){['at','rt','exp','verifier','oauth'].forEach(store.del);$('app').hidden=true;$('setup').hidden=false}
+$('logout').onclick=()=>{logout();say('')};
+const b64=a=>btoa(String.fromCharCode(...new Uint8Array(a))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+$('login').onclick=async()=>{const id=$('cid').value.trim();if(!id)return say('Client IDを入力してください');
+ store.set('cid',id);const verifier=b64(crypto.getRandomValues(new Uint8Array(64))),state=b64(crypto.getRandomValues(new Uint8Array(16)));
+ store.set('verifier',verifier);store.set('oauth',state);
+ if(store.get('verifier')!==verifier)return say('このブラウザは保存ができません。プライベートブラウズを解除してください');
+ const challenge=b64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
+ location.href='https://accounts.spotify.com/authorize?'+new URLSearchParams({response_type:'code',client_id:id,redirect_uri:REDIRECT,state,scope:'user-read-playback-state user-modify-playback-state',code_challenge_method:'S256',code_challenge:challenge})};
+async function start(){
+ $('uri').textContent=REDIRECT;$('cid').value=store.get('cid')||'';
+ const q=new URLSearchParams(location.search);
+ if(q.has('code')||q.has('error')){history.replaceState(null,'',REDIRECT);
+  if(q.get('code')&&q.get('state')===store.get('oauth'))try{await token({grant_type:'authorization_code',code:q.get('code'),redirect_uri:REDIRECT,code_verifier:store.get('verifier')})}catch(e){say(e.message)}
+  else say('接続がキャンセルされたか、失敗しました')}
+ const ok=!!store.get('rt');$('app').hidden=!ok;$('setup').hidden=ok;
+ sync();setInterval(sync,5000);document.addEventListener('visibilitychange',sync);requestAnimationFrame(loop)}
+start();
+</script>
+</body>
+</html>

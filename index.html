@@ -83,6 +83,7 @@ footer p{font-size:11px;color:#B1B6C0;text-align:center}
 .out button{flex:1;font-size:13px;min-height:44px;color:var(--muted)}
 .out button[aria-pressed=true]{background:var(--lime);color:var(--carbon)}
 #crate{position:fixed;left:0;right:0;top:env(safe-area-inset-top);bottom:0;width:100%;height:calc(100% - env(safe-area-inset-top));border:0;background:#111214;z-index:20}
+#plog{font:11px/1.5 ui-monospace,monospace;color:var(--yellow);background:var(--lcd);border:1px solid var(--border);border-radius:3px;padding:6px 8px;white-space:pre-wrap;-webkit-user-select:text;user-select:text}
 </style>
 </head>
 <body>
@@ -98,6 +99,7 @@ footer p{font-size:11px;color:#B1B6C0;text-align:center}
 </section>
 <main id="app" hidden>
 <div class="out"><span>SOUND</span><button id="outPhone">THIS PHONE</button><button id="outApp">SPOTIFY APP</button></div>
+<pre id="plog" aria-live="polite"></pre>
 <div class="track"><img id="art" alt=""><div class="meta"><div id="song">—</div><p id="artist"></p><a id="link" href="https://open.spotify.com" target="_blank" rel="noopener">OPEN IN SPOTIFY ↗</a></div></div>
 <div class="lcd readout"><div class="top"><span id="state">POSITION</span><span id="total">--:--</span></div><div id="time">--:--.-</div></div>
 <div class="lcd"><canvas id="ruler" aria-label="Seek ruler"></canvas></div>
@@ -143,31 +145,39 @@ function startPlayer(){
  if(player||out!=='phone'||!store.get('rt'))return;
  window.onSpotifyWebPlaybackSDKReady=()=>{
   player=new Spotify.Player({name:'SAMPLE SEEKER',volume:1,getOAuthToken:cb=>freshToken().then(cb).catch(e=>say(e.message))});
-  player.addListener('ready',e=>{devId=e.device_id;say('')});
-  player.addListener('not_ready',()=>{devId=null});
-  player.addListener('player_state_changed',()=>sync());
-  player.addListener('autoplay_failed',()=>{log.blocked=true;say('Tap ▶ PLAY to start the sound')});
-  player.addListener('initialization_error',e=>(log.err=String(e?.message||'initialization_error').slice(0,60),say)('This browser cannot play here. Choose SPOTIFY APP'));
-  player.addListener('authentication_error',e=>(log.err=String(e?.message||'authentication_error').slice(0,60),say)('To play here: DISCONNECT, then CONNECT once'));
-  player.addListener('account_error',e=>(log.err=String(e?.message||'account_error').slice(0,60),say)('Playing here needs Spotify Premium'));
-  player.addListener('playback_error',e=>(log.err=String(e?.message||'playback_error').slice(0,60),say)('Playback failed. Try SPOTIFY APP'));
-  player.connect().then(ok=>{log.sdk=ok?'CONNECTED':'NOT CONNECTED'})};
- const t=document.createElement('script');t.src='https://sdk.scdn.co/spotify-player.js';t.onerror=()=>say('Player did not load. Choose SPOTIFY APP');document.body.append(t)}
+  player.addListener('ready',e=>{devId=e.device_id;note('player ready');say('')});
+  player.addListener('not_ready',()=>{devId=null;note('player went offline')});
+  player.addListener('player_state_changed',x=>{note(x?'state: paused='+x.paused+' pos='+Math.round(x.position/1000)+'s':'state: moved away');sync()});
+  player.addListener('autoplay_failed',()=>{log.blocked=true;note('BLOCKED: autoplay_failed');say('Tap ▶ PLAY to start the sound')});
+  player.addListener('initialization_error',e=>(log.err=String(e?.message||'initialization_error').slice(0,60),note('initialization_error: '+log.err),say)('This browser cannot play here. Choose SPOTIFY APP'));
+  player.addListener('authentication_error',e=>(log.err=String(e?.message||'authentication_error').slice(0,60),note('authentication_error: '+log.err),say)('To play here: DISCONNECT, then CONNECT once'));
+  player.addListener('account_error',e=>(log.err=String(e?.message||'account_error').slice(0,60),note('account_error: '+log.err),say)('Playing here needs Spotify Premium'));
+  player.addListener('playback_error',e=>(log.err=String(e?.message||'playback_error').slice(0,60),note('playback_error: '+log.err),say)('Playback failed. Try SPOTIFY APP'));
+  player.connect().then(ok=>{log.sdk=ok?'CONNECTED':'NOT CONNECTED';note('connect: '+ok)})};
+ const t=document.createElement('script');t.src='https://sdk.scdn.co/spotify-player.js';t.onerror=()=>note('sdk script failed')||say('Player did not load. Choose SPOTIFY APP');document.body.append(t)}
 function showOut(){$('outPhone').setAttribute('aria-pressed',out==='phone');$('outApp').setAttribute('aria-pressed',out==='app')}
 function setOut(v){out=v;store.set('out',v);showOut();say('');
  if(v==='app'){player?.pause?.();onPhone=false}else{startPlayer();activate()}}
 $('outPhone').onclick=()=>setOut('phone');$('outApp').onclick=()=>setOut('app');
 document.addEventListener('touchend',activate,true);document.addEventListener('click',activate,true);
 const log={sdk:'loading',blocked:false,err:''};
+const lines=[];
+function note(m){if(out!=='phone'||lines.at(-1)?.slice(6)===m)return;lines.push(new Date().toTimeString().slice(3,8)+' '+m);if(lines.length>14)lines.shift();put('plog',lines.join('\n'))}
+note((navigator.standalone?'HOME ICON':'BROWSER')+' · iOS '+(navigator.userAgent.match(/OS (\d+[_\d]*)/)?.[1]||'?').replace(/_/g,'.'));
+// ask the player itself, a moment after a tap, whether sound is really moving
+function probe(){setTimeout(async()=>{if(!player)return note('probe: no player');
+ const a=await player.getCurrentState?.();if(!a)return note('probe: not the active device');
+ setTimeout(async()=>{const b=await player.getCurrentState?.();note('probe: paused='+b?.paused+' moved='+((b?.position||0)-a.position)+'ms vol='+await player.getVolume?.())},1200)},1500)}
 function diag(){
+ $('plog').hidden=out!=='phone';
  if(out!=='phone')return put('diag','');
  put('diag','PLAYER '+(devId?'READY':log.sdk)+' · '+(onPhone?'THIS PHONE':'OTHER DEVICE')+(log.blocked?' · BLOCKED BY iOS':'')+(log.err?' · '+log.err:''))}
 const toDevice=path=>usePhone()&&/^\/(play|pause|seek|next|previous)/.test(path)?path+(path.includes('?')?'&':'?')+'device_id='+encodeURIComponent(devId):path;
 const transfer=()=>api('','PUT',{device_ids:[devId],play:true});
 // CRATE DIG calls this inside its own tap, so the sound can be unlocked here
 async function seekerPlay(uri){
- if(!usePhone())return false;
- activate();version++;hold=performance.now()+1500;
+ if(!usePhone()){note('dig: player not ready');return false}
+ note('tap: jacket');activate();probe();version++;hold=performance.now()+1500;
  const body={context_uri:uri,offset:{position:0},position_ms:0};
  try{await api('/play','PUT',body)}catch{await new Promise(r=>setTimeout(r,900));await api('/play','PUT',body)}
  onPhone=true;closeCrate();setTimeout(sync,1600);return true}
@@ -179,6 +189,7 @@ function closeCrate(){if(crate)crate.hidden=true;document.body.style.overflow=''
 async function api(path,method='GET',body){
  if(Date.now()>+store.get('exp'))await(refreshing??=token({grant_type:'refresh_token',refresh_token:store.get('rt')}).finally(()=>refreshing=null));
  const r=await fetch('https://api.spotify.com/v1/me/player'+toDevice(path),{method,headers:{Authorization:'Bearer '+store.get('at'),...(body&&{'Content-Type':'application/json'})},body:body&&JSON.stringify(body)});
+ if(method!=='GET')note(method+' '+(path.split('?')[0]||'transfer')+' -> '+r.status);
  if(r.status===401){store.set('exp',0);throw new Error('Reconnecting…')}
  if(r.status===404)throw new Error('Play a song once in the Spotify app, then come back');
  if(r.status===403)throw new Error('Not allowed. Check Premium and user access');
@@ -267,7 +278,7 @@ async function jump(n){
 const skip=d=>{preview=null;inertia=0;drag=null;od=false;control(d,'POST')};
 $('prev').onclick=()=>skip('/previous');
 $('next').onclick=()=>skip('/next');
-$('play').onclick=()=>{commit();activate();
+$('play').onclick=()=>{commit();note('tap: play/pause');activate();probe();
  // sound is somewhere else (or silent): bring it to this phone
  if(usePhone()&&!onPhone){onPhone=true;playing=true;stamp=performance.now();version++;hold=performance.now()+1500;transfer().catch(e=>say(e.message));setTimeout(sync,1700);return}
  if(usePhone()&&player?.togglePlay){log.blocked=false;pos=now();stamp=performance.now();playing=!playing;version++;hold=performance.now()+1200;player.togglePlay().catch(e=>say(e.message));setTimeout(sync,1300);return}

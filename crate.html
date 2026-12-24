@@ -162,10 +162,10 @@ async function refresh(){
  if(!r.ok){if(j.error==='invalid_grant'){store.del('rt');needLogin('Please CONNECT again')}throw new Error(j.error_description||j.error)}
  store.set('at',j.access_token);store.set('exp',Date.now()+(j.expires_in-60)*1000);
  if(j.refresh_token)store.set('rt',j.refresh_token)}
-async function api(path,method='GET',body){
+async function api(path,method='GET',body,again){
  if(Date.now()>+store.get('exp'))await refresh();
  const r=await fetch('https://api.spotify.com/v1'+(path.startsWith('/search')?'':'/me')+path,{method,headers:{Authorization:'Bearer '+store.get('at'),...(body&&{'Content-Type':'application/json'})},body:body&&JSON.stringify(body)});
- if(!r.ok){if(r.status===401)store.set('exp',0);const e=new Error(r.status===429?'Too many requests. Please wait':'Error '+r.status+'. Try again');e.status=r.status;throw e}
+ if(!r.ok){if(r.status===401){store.set('exp',0);if(!again)return api(path,method,body,true)}const e=new Error(r.status===429?'Too many requests. Please wait':'Error '+r.status+'. Try again');e.status=r.status;throw e}
  if(method==='GET'&&r.status===200)return r.json();
  return null}
 // shelf
@@ -232,7 +232,7 @@ const WORDS={'SOUL / FUNK':['soul','funk'],'JAZZ FUNK':['jazz funk'],'RETRO SOUL
 async function pickAll(){
  const genre=one(sel.g.length?sel.g:GENRES.map(g=>g[0])),word=one(WORDS[genre]),
   era=one(sel.e.length?ERAS.filter(e=>sel.e.includes(e[0])):ERAS.filter(e=>genre!=='RETRO SOUL'||e[1]>=2000));
- const from=Math.max(era[1],1955),to=Math.min(era[2],new Date().getFullYear()),dug=read('dug',[]);
+ const from=Math.max(era[1],1955),to=Math.min(era[2],new Date().getFullYear()),seen=read('seen',[]),key=a=>(a.artists?.[0]?.name+'|'+a.name.replace(/\s*[\(\[].*$/,'')).toLowerCase();
  const range=from+'-'+to,year=from+Math.floor(Math.random()*(to-from+1));
  // Spotify's genre: filter works on tracks, so search tracks and take their albums (never a plain-word search)
  const queries=['genre:"'+word+'" year:'+year,'genre:"'+word+'" year:'+range];
@@ -240,8 +240,8 @@ async function pickAll(){
   let max=200;
   for(let k=0;k<3;k++){
    const d=await api('/search?type=track&limit=10&offset='+Math.floor(Math.random()*max)+'&q='+encodeURIComponent(q));
-   const found=(d.tracks?.items||[]).map(t=>t.album).filter(a=>a&&a.album_type==='album'&&a.images?.length&&!dug.includes(a.id));
-   if(found.length){const a=slim(one(found));hit={era:era[0],genre};store.set('dug',JSON.stringify([...dug,a.id].slice(-30)));return a}
+   const found=(d.tracks?.items||[]).map(t=>t.album).filter(a=>a&&a.album_type==='album'&&a.images?.length&&!seen.includes(key(a)));
+   if(found.length){const raw=one(found);hit={era:era[0],genre};store.set('seen',JSON.stringify([...seen,key(raw)].slice(-300)));return slim(raw)}
    max=Math.max(1,max>>2)}}
  throw new Error('Nothing found. DIG again or change ERA / GENRE')}
 async function pick(){
@@ -292,7 +292,8 @@ $('dig').onclick=async()=>{
  const n=5+(Math.random()*(spines.length-10)|0);
  await riffle(n,()=>done);await job;
  if(got){light('eras',hit.era);light('genres',hit.genre);await wait(360);await pull(n);online(true);void $('screen').offsetWidth;$('screen').classList.add('on');show(got);store.set('pick',JSON.stringify(got))}
- else{$('hint').textContent='PRESS DIG';if(album)show(album);
+ else{album=null;store.del('pick');$('hint').textContent='DIG FAILED';
+  console.warn(err);
   if(err.status===403)needLogin('CONNECT once more to allow reading your albums');else say(err.message)}
  $('dig').disabled=false;busy=false};
 async function play(){

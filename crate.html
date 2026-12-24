@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#111214">
-<title>CRATE DIG</title>
+<meta name="theme-color" content="#6e1422">
+<title>FLIP SEEKER</title>
 <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600&family=IBM+Plex+Mono:wght@500&family=DotGothic16&display=swap">
 <style>
 :root{color-scheme:dark;--carbon:#111214;--chassis:#303338;--lcd:#0C100D;--silver:#E1E4E8;--muted:#B1B6C0;--lime:#4FB381;--pink:#F26B1D;--blue:#1F6F4F;--yellow:#F2E6C8;--delete:#FF9A5C;--marker-row:#202226;--border:#484D53;--lcd-muted:#86A892;--minor-tick:#3D5A49;--mono:'IBM Plex Mono',ui-monospace,monospace;--label:'Barlow Semi Condensed',system-ui,sans-serif}
@@ -123,18 +123,58 @@ button:disabled{opacity:.45;cursor:default}
 .screen #disc[hidden]{display:none}
 @media (prefers-reduced-motion:no-preference){.screen.on #disc{animation:slideout .6s .15s cubic-bezier(.2,.8,.3,1) both}@keyframes slideout{from{transform:translateX(-18%)}}}
 #genres{flex-wrap:wrap;row-gap:10px;overflow:visible}
+
+/* famicom */
+:root{--carbon:#1b1416;--chassis:#e8e3d5;--lcd:#111014;--lime:#d6b25e;--pink:#9b2032;--blue:#9b2032;--yellow:#e2c47a;--delete:#ff8a80;--border:#9b2032;--muted:#c9c2b4;--lcd-muted:#c9c2b4;--minor-tick:#6a5a5e}
+html{background:#6e1422}
+body{color:#2a1d1f}
+.case{border:0;border-bottom:8px solid #9b2032;border-top:8px solid #9b2032;border-radius:10px}
+header{color:#9b2032}
+#link_state,footer p,#count,.ends,.sub,#clear{color:#5a4a4c}
+#clear{color:#9b2032}
+#msg,.out,.memo{color:#9b2032}
+#led{background:#8d8580}.on #led{background:#e0303c;box-shadow:0 0 6px #e0303c}
+.track,.info,.mk,#queue{background:#231c1f;color:#f4f0e6;border-color:#9b2032}
+#link{color:#e2c47a}
+#song,#name{color:#f4f0e6}
+.readout,#state,#setup .lcd,#cid{color:#f4f0e6}
+button,.row>*{background:#231c1f;color:#f4f0e6;box-shadow:0 4px 0 #000}
+.transport{background:linear-gradient(135deg,#d9bd7c,#b3924f);padding:10px 8px 8px;border-radius:6px}
+.transport button,.pink,.lime{background:#9b2032;color:#fff;box-shadow:0 4px 0 #4a0d17}
+.transport .lime{background:#231c1f;box-shadow:0 4px 0 #000}
+.blue{background:#9b2032;color:#fff;box-shadow:0 4px 0 #4a0d17}
+.skip button{background:#231c1f;color:#f4f0e6;border-radius:24px}
+a.dig{background:linear-gradient(135deg,#d9bd7c,#b3924f);color:#231c1f;box-shadow:0 4px 0 #6d5628}
+.out button{color:#c9c2b4}
+.out button[aria-pressed=true],.chips button[aria-pressed=true]{background:#9b2032;color:#fff}
+.chips button{color:#c9c2b4}
+.chips button.hit{background:#d6b25e;color:#231c1f}
+#dig{background:#9b2032;color:#fff}
+.mk button,.q button{box-shadow:none;background:none}
+#clear{background:none;box-shadow:none}
+.mk .go b{color:#231c1f}
+@keyframes poweron{0%{background:#f4f0e6}100%{background:var(--lcd)}}
+#ticker{background:#a9c23f;color:#262b24;border:6px solid #1b1416;border-radius:6px;padding:8px 0 6px;text-align:center;overflow:hidden;font-family:'DotGothic16',ui-monospace,monospace;position:relative}
+#ticker::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(#0000 0 2px,#262b2414 2px 3px),repeating-linear-gradient(90deg,#0000 0 2px,#262b240d 2px 3px);box-shadow:inset 0 3px 10px #0006}
+#big{font-size:min(34px,8.4vw);line-height:46px;letter-spacing:.04em;white-space:nowrap}
+#ticker.hit #big{animation:blink .5s steps(1) 6}
+@keyframes blink{50%{opacity:0}}
+.belt{overflow:hidden;white-space:nowrap;border-top:2px dotted #262b24;padding-top:4px;font-size:15px}
+#run{display:inline-flex;animation:belt 9s linear infinite}
+#run span{padding-right:2em;min-width:100vw;text-align:left}
+@keyframes belt{to{transform:translateX(-50%)}}
 </style>
 </head>
 <body>
 <div class="case">
-<header><h1 style="font:inherit">CRATE DIG</h1><span id="link_state"><span id="led"></span><span id="link_text">OFFLINE</span></span></header>
+<header><h1 style="font:inherit">FLIP SEEKER</h1><span id="link_state"><span id="led"></span><span id="link_text">OFFLINE</span></span></header>
 <p id="msg" role="status"></p>
-<button id="screen" class="screen" disabled aria-label="Play this album in SAMPLE SEEKER"><span id="hint">PRESS DIG</span><span id="disc" class="vinyl" hidden></span><img id="art" alt="" hidden></button>
+<button id="screen" class="screen" disabled aria-label="Play this album in CHOP SEEKER"><span id="hint">PRESS SEEK</span><span id="disc" class="vinyl" hidden></span><img id="art" alt="" hidden></button>
 <div class="info"><div id="name">—</div><p id="by"></p><p id="meta" class="memo"></p></div>
-<div id="shelf" aria-hidden="true"></div>
-<button id="dig" class="main yellow">DIG</button>
+<div id="ticker" aria-hidden="true"><div id="big">READY</div><div class="belt"><div id="run"><span></span><span></span></div></div></div>
+<button id="dig" class="main yellow">SEEK</button>
 <button id="login" class="main lime" hidden>CONNECT</button>
-<button id="open" class="lime" disabled>▶ PLAY IN SAMPLE SEEKER</button>
+<button id="open" class="lime" disabled>▶ PLAY IN CHOP SEEKER</button>
 <div class="memo"><span>SOURCE</span></div>
 <div id="sources" class="chips" role="group" aria-label="Source"></div>
 <div class="memo"><span>ERA</span></div>
@@ -142,7 +182,7 @@ button:disabled{opacity:.45;cursor:default}
 <div class="memo"><span>GENRE</span></div>
 <div id="genres" class="chips" role="group" aria-label="Genre"></div>
 <p id="count" role="status"></p>
-<div class="row"><a href="./">SAMPLE SEEKER ▶</a><a id="sp" href="https://open.spotify.com" target="_blank" rel="noopener">SPOTIFY ↗</a></div>
+<div class="row"><a href="./">CHOP SEEKER ▶</a><a id="sp" href="https://open.spotify.com" target="_blank" rel="noopener">SPOTIFY ↗</a></div>
 <footer><p>Tap the jacket to play.<br>Era = Spotify release date.<br>MY SHELF genres = artist tags from MusicBrainz.</p></footer>
 </div>
 <script>
@@ -168,12 +208,13 @@ async function api(path,method='GET',body,again){
  if(!r.ok){if(r.status===401){store.set('exp',0);if(!again)return api(path,method,body,true)}const e=new Error(r.status===429?'Too many requests. Please wait':'Error '+r.status+'. Try again');e.status=r.status;throw e}
  if(method==='GET'&&r.status===200)return r.json();
  return null}
-// shelf
-// sleeve colours and print colours of well-used LP spines; LPs share one height, so it barely varies
-const COLORS=[['#d8cfba','#3a2f26'],['#1b1a1c','#c9c2b0'],['#a97f52','#2b1d12'],['#8f3b2c','#e8dcc0'],['#26384f','#d9d3c0'],['#e6e2d6','#8f3b2c'],['#3f5445','#e3d7b5'],['#c08a2e','#241a10'],['#6d6a66','#111111']];
-const spines=Array.from({length:58},()=>{const i=document.createElement('i'),[c,t]=COLORS[Math.random()*COLORS.length|0];
- for(const[k,v]of[['--c',c],['--t',Math.random()<.7?t:'#0000'],['--w',(1+Math.random()*(Math.random()<.12?3:1.2)).toFixed(2)],['--h',(94+Math.random()*7|0)+'px'],['--r',(Math.random()<.08?(Math.random()*5-2.5).toFixed(1):0)+'deg']])i.style.setProperty(k,v);return i});
-$('shelf').append(...spines);
+// LCD ticker: the big line shuffles while seeking, the belt never stops
+const CHEERS=['HEAT ROCK!','THAT\'S THE ONE!','CHOP THIS!','FLIP IT!','DUSTY GEM!','PURE HEAT!','LOOP THAT!','HOLY GRAIL!'];
+function ticker(big,text,hitNow){
+ $('big').textContent=big;[...$('run').children].forEach(x=>x.textContent=text);
+ $('run').style.animationDuration=Math.max(7,text.length*.28)+'s';
+ $('ticker').classList.remove('hit');if(hitNow){void $('ticker').offsetWidth;$('ticker').classList.add('hit')}}
+ticker('READY','PRESS SEEK ··· PICK ONE RECORD ··· CHOP IT UP ···');
 // library (kept on this device) and filters
 const read=(k,d)=>{try{return JSON.parse(store.get(k))??d}catch{return d}};
 const ERAS=[['~60s',0,1969],['70s',1970,1979],['80s',1980,1989],['90s',1990,1999],['00s',2000,2009],['10s',2010,2019],['20s',2020,2999]];
@@ -184,7 +225,7 @@ const eraOk=a=>!sel.e.length||ERAS.some(([n,from,to])=>sel.e.includes(n)&&+a.yea
 const genreOk=a=>!sel.g.length||(tags[a.first]||[]).some(g=>sel.g.includes(g));
 const pool=()=>lib.filter(a=>a.type!=='compilation'&&eraOk(a)&&genreOk(a));
 function count(){
- if(src==='all'){$('count').textContent='DIGGING ALL OF SPOTIFY';return}
+ if(src==='all'){$('count').textContent='SEEKING ALL OF SPOTIFY';return}
  const names=[...new Set(lib.map(a=>a.first))],left=names.filter(n=>!tags[n]).length;
  $('count').textContent=lib.length?pool().length+' / '+lib.length+' ALBUMS'+(left?' · SORTING GENRES '+(names.length-left)+'/'+names.length:''):''}
 function chips(box,names,key){
@@ -243,11 +284,11 @@ async function pickAll(){
    const found=(d.tracks?.items||[]).map(t=>t.album).filter(a=>a&&a.album_type==='album'&&a.images?.length&&!seen.includes(key(a)));
    if(found.length){const raw=one(found);hit={era:era[0],genre};store.set('seen',JSON.stringify([...seen,key(raw)].slice(-300)));return slim(raw)}
    max=Math.max(1,max>>2)}}
- throw new Error('Nothing found. DIG again or change ERA / GENRE')}
+ throw new Error('Nothing found. SEEK again or change ERA / GENRE')}
 async function pick(){
  if(src==='all')return pickAll();
  await loadLibrary();
- if(!lib.length)throw new Error('No saved albums yet. Save albums in Spotify, then DIG');
+ if(!lib.length)throw new Error('No saved albums yet. Save albums in Spotify, then SEEK');
  const list=pool();
  if(!list.length)throw new Error('Nothing in this crate. Change ERA or GENRE');
  const dug=read('dug',[]),keep=Math.min(30,list.length-1),recent=keep?dug.slice(-keep):[];
@@ -259,40 +300,25 @@ const preload=src=>new Promise(r=>{if(!src)return r();const i=new Image;i.onload
 function show(a){album=a;$('hint').textContent=a.img?'':'NO JACKET';$('art').hidden=$('disc').hidden=!a.img;if(a.img)$('art').src=a.img;
  $('name').textContent=a.name;$('by').textContent=a.by;$('meta').textContent=[a.year,a.tracks&&a.tracks+' TRACKS'].filter(Boolean).join(' · ');
  $('sp').href=a.url;$('screen').disabled=$('open').disabled=false}
-async function riffle(target,done){
- let i=0;
- // flip back and forth like fingers in a crate until the data is here, then stop on the target
+async function shuffle(done){
+ const words=[...GENRES.map(g=>g[0]),...ERAS.map(e=>e[0])],t0=performance.now();
+ ticker('SEEKING','SELECTING ··· '+words.join(' ··· ')+' ···');
  for(let n=0;;n++){
-  const prev=spines[i];i=n%(spines.length*2-2);if(i>=spines.length)i=spines.length*2-2-i;
-  prev.classList.remove('flip');spines[i].classList.add('flip');
-  if(done()&&n>20&&i===target)break;
-  await wait(28);if(still&&done())break}
- spines.forEach(s=>s.classList.remove('flip'))}
-async function pull(n){
- if(still||!document.body.animate)return;
- const sp=spines[n],from=sp.getBoundingClientRect(),to=$('screen').getBoundingClientRect(),el=document.createElement('div');
- el.id='sleeve';el.style.setProperty('--c',sp.style.getPropertyValue('--c'));el.innerHTML='<u class="vinyl"></u><b></b>';document.body.append(el);sp.classList.add('gone');
- const box=(x,y,w,h)=>({left:x+'px',top:y+'px',width:w+'px',height:h+'px'}),mid=from.left+from.width/2;
- const side=Math.min(120,to.width*.45);
- await el.animate([
-  {...box(from.left,from.top,from.width,from.height),offset:0,easing:'cubic-bezier(.2,.8,.3,1)'},
-  {...box(from.left,from.top-70,from.width,from.height),offset:.38},
-  {...box(from.left,from.top-78,from.width,from.height),offset:.48,easing:'ease-in-out'},
-  {...box(mid+(to.left+to.width/2-mid)*.6-side/2,from.top-150,side,side),offset:.72,easing:'cubic-bezier(.5,0,.2,1)'},
-  {...box(to.left+6,to.top+6,to.width-12,to.height-12),offset:1}],{duration:1100,fill:'forwards'}).finished;
- el.remove()}
+  $('big').textContent=words[n*5%words.length];
+  if(done()&&(still||performance.now()-t0>1600))break;
+  await wait(70)}}
 $('dig').onclick=async()=>{
  if(busy)return;busy=true;say('');
  $('dig').disabled=$('screen').disabled=$('open').disabled=true;
- $('art').hidden=$('disc').hidden=true;$('art').removeAttribute('src');$('hint').textContent='DIGGING…';$('screen').classList.remove('on');
+ $('art').hidden=$('disc').hidden=true;$('art').removeAttribute('src');$('hint').textContent='SEEKING…';$('screen').classList.remove('on');
  $('name').textContent='—';$('by').textContent=$('meta').textContent='';
- spines.forEach(s=>s.classList.remove('gone'));light('eras');light('genres');hit=null;
+ light('eras');light('genres');hit=null;
  let got=null,err=null,done=false;
  const job=pick().then(async a=>{await preload(a.img);got=a}).catch(e=>err=e).finally(()=>done=true);
- const n=5+(Math.random()*(spines.length-10)|0);
- await riffle(n,()=>done);await job;
- if(got){light('eras',hit.era);light('genres',hit.genre);await wait(360);await pull(n);online(true);void $('screen').offsetWidth;$('screen').classList.add('on');show(got);store.set('pick',JSON.stringify(got))}
- else{album=null;store.del('pick');$('hint').textContent='DIG FAILED';
+ await shuffle(()=>done);await job;
+ if(got){light('eras',hit.era);light('genres',hit.genre);online(true);void $('screen').offsetWidth;$('screen').classList.add('on');show(got);store.set('pick',JSON.stringify(got));
+  ticker(CHEERS[Math.random()*CHEERS.length|0],[$('name').textContent,$('by').textContent,hit.genre,hit.era].filter(Boolean).join(' ··· ')+' ···',true)}
+ else{album=null;store.del('pick');ticker('MISS!','TRY AGAIN ··· CHANGE ERA / GENRE ···');$('hint').textContent='SEEK FAILED';
   console.warn(err);
   if(err.status===403)needLogin('CONNECT once more to allow reading your albums');else say(err.message)}
  $('dig').disabled=false;busy=false};

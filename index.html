@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#111214">
-<title>SAMPLE SEEKER</title>
+<meta name="theme-color" content="#6e1422">
+<title>CHOP SEEKER</title>
 <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600&family=IBM+Plex+Mono:wght@500&family=DotGothic16&display=swap">
 <style>
 :root{color-scheme:dark;--carbon:#111214;--chassis:#303338;--lcd:#0C100D;--silver:#E1E4E8;--muted:#B1B6C0;--lime:#4FB381;--pink:#F26B1D;--blue:#1F6F4F;--yellow:#F2E6C8;--delete:#FF9A5C;--marker-row:#202226;--border:#484D53;--lcd-muted:#86A892;--minor-tick:#3D5A49;--mono:'IBM Plex Mono',ui-monospace,monospace;--label:'Barlow Semi Condensed',system-ui,sans-serif}
@@ -84,11 +84,43 @@ footer p{font-size:11px;color:#B1B6C0;text-align:center}
 .out button[aria-pressed=true]{background:var(--lime);color:var(--carbon)}
 #crate{position:fixed;left:0;right:0;top:env(safe-area-inset-top);bottom:0;width:100%;height:calc(100% - env(safe-area-inset-top));border:0;background:#111214;z-index:20}
 #plog{font:11px/1.5 ui-monospace,monospace;color:var(--yellow);background:var(--lcd);border:1px solid var(--border);border-radius:3px;padding:6px 8px;white-space:pre-wrap;-webkit-user-select:text;user-select:text}
+
+/* famicom */
+:root{--carbon:#1b1416;--chassis:#e8e3d5;--lcd:#111014;--lime:#d6b25e;--pink:#9b2032;--blue:#9b2032;--yellow:#e2c47a;--delete:#ff8a80;--border:#9b2032;--muted:#c9c2b4;--lcd-muted:#c9c2b4;--minor-tick:#6a5a5e}
+html{background:#6e1422}
+body{color:#2a1d1f}
+.case{border:0;border-bottom:8px solid #9b2032;border-top:8px solid #9b2032;border-radius:10px}
+header{color:#9b2032}
+#link_state,footer p,#count,.ends,.sub,#clear{color:#5a4a4c}
+#clear{color:#9b2032}
+#msg,.out,.memo{color:#9b2032}
+#led{background:#8d8580}.on #led{background:#e0303c;box-shadow:0 0 6px #e0303c}
+.track,.info,.mk,#queue{background:#231c1f;color:#f4f0e6;border-color:#9b2032}
+#link{color:#e2c47a}
+#song,#name{color:#f4f0e6}
+.readout,#state,#setup .lcd,#cid{color:#f4f0e6}
+button,.row>*{background:#231c1f;color:#f4f0e6;box-shadow:0 4px 0 #000}
+.transport{background:linear-gradient(135deg,#d9bd7c,#b3924f);padding:10px 8px 8px;border-radius:6px}
+.transport button,.pink,.lime{background:#9b2032;color:#fff;box-shadow:0 4px 0 #4a0d17}
+.transport .lime{background:#231c1f;box-shadow:0 4px 0 #000}
+.blue{background:#9b2032;color:#fff;box-shadow:0 4px 0 #4a0d17}
+.skip button{background:#231c1f;color:#f4f0e6;border-radius:24px}
+a.dig{background:linear-gradient(135deg,#d9bd7c,#b3924f);color:#231c1f;box-shadow:0 4px 0 #6d5628}
+.out button{color:#c9c2b4}
+.out button[aria-pressed=true],.chips button[aria-pressed=true]{background:#9b2032;color:#fff}
+.chips button{color:#c9c2b4}
+.chips button.hit{background:#d6b25e;color:#231c1f}
+#dig{background:#9b2032;color:#fff}
+.mk button,.q button{box-shadow:none;background:none}
+#clear{background:none;box-shadow:none}
+button.sub{color:#f4f0e6}
+.mk .go b{color:#231c1f}
+@keyframes poweron{0%{background:#f4f0e6}100%{background:var(--lcd)}}
 </style>
 </head>
 <body>
 <div class="case">
-<header><h1 style="font:inherit">SAMPLE SEEKER</h1><span id="link_state"><span id="led"></span><span id="link_text">OFFLINE</span></span></header>
+<header><h1 style="font:inherit">CHOP SEEKER</h1><span id="link_state"><span id="led"></span><span id="link_text">OFFLINE</span></span></header>
 <p id="msg" role="status"></p>
 <section id="setup" hidden>
 <div class="lcd">NOT CONNECTED</div>
@@ -112,7 +144,7 @@ footer p{font-size:11px;color:#B1B6C0;text-align:center}
 <div id="queue"></div>
 <div class="memo"><span>MARKER MEMORY</span><button id="clear">CLEAR ALL</button></div>
 <div id="marks"></div>
-<a class="dig" href="crate.html">◀ CRATE DIG</a>
+<a class="dig" href="crate.html">◀ FLIP SEEKER</a>
 <footer><p id="diag"></p><p id="info">SWIPE TO SEEK</p><button id="logout" class="sub">DISCONNECT</button></footer>
 </main>
 </div>
@@ -144,7 +176,7 @@ async function freshToken(){
 function startPlayer(){
  if(player||out!=='phone'||!store.get('rt'))return;
  window.onSpotifyWebPlaybackSDKReady=()=>{
-  player=new Spotify.Player({name:'SAMPLE SEEKER',volume:1,getOAuthToken:cb=>freshToken().then(cb).catch(e=>say(e.message))});
+  player=new Spotify.Player({name:'CHOP SEEKER',volume:1,getOAuthToken:cb=>freshToken().then(cb).catch(e=>say(e.message))});
   player.addListener('ready',e=>{devId=e.device_id;note('player ready');say('')});
   player.addListener('not_ready',()=>{devId=null;note('player went offline')});
   player.addListener('player_state_changed',x=>{note(x?'state: paused='+x.paused+' pos='+Math.round(x.position/1000)+'s':'state: moved away');sync()});
@@ -174,7 +206,7 @@ function diag(){
  put('diag','PLAYER '+(devId?'READY':log.sdk)+' · '+(onPhone?'THIS PHONE':'OTHER DEVICE')+(log.blocked?' · BLOCKED BY iOS':'')+(log.err?' · '+log.err:''))}
 const toDevice=path=>usePhone()&&/^\/(play|pause|seek|next|previous)/.test(path)?path+(path.includes('?')?'&':'?')+'device_id='+encodeURIComponent(devId):path;
 const transfer=()=>api('','PUT',{device_ids:[devId],play:true});
-// CRATE DIG calls this inside its own tap, so the sound can be unlocked here
+// FLIP SEEKER calls this inside its own tap, so the sound can be unlocked here
 async function seekerPlay(uri){
  if(!usePhone()){note('dig: player not ready');return false}
  note('tap: jacket');activate();probe();version++;hold=performance.now()+1500;
@@ -183,7 +215,7 @@ async function seekerPlay(uri){
  onPhone=true;closeCrate();setTimeout(sync,1600);return true}
 let crate=null;
 function openCrate(){
- if(!crate){crate=document.createElement('iframe');crate.id='crate';crate.title='CRATE DIG';crate.src='crate.html';document.body.append(crate)}
+ if(!crate){crate=document.createElement('iframe');crate.id='crate';crate.title='FLIP SEEKER';crate.src='crate.html';document.body.append(crate)}
  crate.hidden=false;document.body.style.overflow='hidden'}
 function closeCrate(){if(crate)crate.hidden=true;document.body.style.overflow='';if(location.hash)history.replaceState(null,'',REDIRECT);sync()}
 async function api(path,method='GET',body){
@@ -213,7 +245,7 @@ async function sync(){
  try{const d=await api('');
   if(v!==version||performance.now()<hold)return;
   online(true);onPhone=!!devId&&d?.device?.id===devId;
-  if(!d||!d.item){playing=false;say(out==='phone'?'Pick a record in CRATE DIG':'Play a song in the Spotify app');return}
+  if(!d||!d.item){playing=false;say(out==='phone'?'Pick a record in FLIP SEEKER':'Play a song in the Spotify app');return}
   say('');dur=d.item.duration_ms/1000;pos=d.progress_ms/1000;stamp=performance.now();playing=d.is_playing;
   if(d.item.id!==trackId){trackId=d.item.id;preview=null;inertia=0;drag=null;od=false;
    $('song').textContent=d.item.name;$('artist').textContent=(d.item.artists||[]).map(a=>a.name).join(', ');
@@ -236,17 +268,17 @@ function draw(t){
  if(trackId){g.font="11px DotGothic16,monospace";g.textAlign='center';
   for(let n=Math.max(0,Math.ceil((t-SPAN/2)*2));n<=Math.floor(Math.min(dur,t+SPAN/2)*2);n++){
    const s=n/2,big=n%10===0,one=n%2===0,len=big?36:one?23:12;
-   g.fillStyle=big||one?'#4FB381':'#3D5A49';g.fillRect(x(s)-.6,mid-len/2,1.2,len);
-   if(big){g.fillStyle='#86A892';g.fillText(fmt(s),x(s),h-14)}}
-  marks.forEach((m,i)=>{const px=x(m);g.fillStyle='#F2E6C8';for(let y=24;y<h-32;y+=7)g.fillRect(px-1,y,2,3);
+   g.fillStyle=big||one?'#d6b25e':'#6a5a5e';g.fillRect(x(s)-.6,mid-len/2,1.2,len);
+   if(big){g.fillStyle='#c9c2b4';g.fillText(fmt(s),x(s),h-14)}}
+  marks.forEach((m,i)=>{const px=x(m);g.fillStyle='#f4f0e6';for(let y=24;y<h-32;y+=7)g.fillRect(px-1,y,2,3);
    g.fillRect(px-10,9,20,14);g.fillStyle='#000';g.fillText(String(i+1).padStart(2,'0'),px,20)})}
- g.fillStyle='#F2E6C8';g.fillRect(w/2-1.2,6,2.4,h-10);
+ g.fillStyle='#f4f0e6';g.fillRect(w/2-1.2,6,2.4,h-10);
  g.beginPath();g.moveTo(w/2-7,0);g.lineTo(w/2+7,0);g.lineTo(w/2,10);g.fill();
  [g,w,h]=fit($('over'));const p=trackId?t/dur:0,y=h/2-2.5;
  g.fillStyle='#111214';g.fillRect(0,y,w,5);
- g.fillStyle='#F26B1D';g.fillRect(0,y,w*p,5);
- if(trackId){g.fillStyle='#F2E6C8';marks.forEach(m=>g.fillRect(w*m/dur-1,y-7,2,7));
-  g.fillStyle='#F26B1D';g.fillRect(Math.max(0,Math.min(w-10,w*p-5)),h/2-9,10,18)}}
+ g.fillStyle='#e0303c';g.fillRect(0,y,w*p,5);
+ if(trackId){g.fillStyle='#9b2032';marks.forEach(m=>g.fillRect(w*m/dur-1,y-7,2,7));
+  g.fillStyle='#e0303c';g.fillRect(Math.max(0,Math.min(w-10,w*p-5)),h/2-9,10,18)}}
 function loop(ts){
  const dt=Math.min(.05,(ts-last)/1000);last=ts;
  if(inertia){preview=clamp(preview+inertia*dt);inertia*=Math.pow(.04,dt);if(Math.abs(inertia)<2||preview<=0||preview>=dur)commit()}

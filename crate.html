@@ -270,17 +270,28 @@ async function sortGenres(){
 // whole-Spotify digging: a random year and genre, then a random page of the search results
 let src=store.get('src')==='mine'?'mine':'all';
 const WORDS={'SOUL / FUNK':['soul','funk'],'JAZZ FUNK':['jazz funk'],'RETRO SOUL':['retro soul'],'R&B':['r&b','contemporary r&b','new jack swing'],'BLUES':['blues','electric blues','delta blues'],'GOSPEL':['gospel'],'JAZZ':['jazz','spiritual jazz'],'HIP HOP':['hip hop','boom bap'],'ROCK':['rock','psychedelic rock'],'ELECTRONIC':['electronic','house','downtempo'],'POP':['pop','city pop'],'WORLD':['bossa nova','mpb','afrobeat','reggae','latin'],'SOUNDTRACK':['soundtrack','library music']};
+// Spotify's genre: filter rarely finds jazz funk, so this genre starts from players known for it
+const SEEDS={'JAZZ FUNK':['Roy Ayers Ubiquity','Roy Ayers','Donald Byrd','Lonnie Liston Smith','Johnny Hammond','Herbie Hancock','The Headhunters','The Blackbyrds','Bob James','Grover Washington, Jr.','Idris Muhammad','Weldon Irvine','Ronnie Foster','Reuben Wilson','Gary Bartz','George Duke','Patrice Rushen','Eddie Henderson','Azymuth','Ramsey Lewis','George Benson','Minnie Riperton','Bobbi Humphrey','Marlena Shaw','Leon Ware','Joe Sample','The Crusaders','Ronnie Laws','David T. Walker','Grant Green','Jimmy McGriff','Charles Earland','Richard Tee','Dexter Wansel','Pleasure','Eddie Russ','Harvey Mason','The Jazz Crusaders','Kool & The Gang','The Nite-Liters','Cymande','Deodato','Tom Browne','Hiroshi Suzuki','Cal Tjader']};
+const plain=n=>n.toLowerCase().replace(/^the |[^\p{L}\p{N}]/gu,'');
 async function pickAll(){
  const genre=one(sel.g.length?sel.g:GENRES.map(g=>g[0])),word=one(WORDS[genre]),
   era=one(sel.e.length?ERAS.filter(e=>sel.e.includes(e[0])):ERAS.filter(e=>genre!=='RETRO SOUL'||e[1]>=2000));
  const from=Math.max(era[1],1955),to=Math.min(era[2],new Date().getFullYear()),seen=read('seen',[]),key=a=>(a.artists?.[0]?.name+'|'+a.name.replace(/\s*[\(\[].*$/,'')).toLowerCase();
  const range=from+'-'+to,year=from+Math.floor(Math.random()*(to-from+1));
+ if(SEEDS[genre]){
+  // with no ERA chosen, stay in the years when these players made funk
+  const span=sel.e.length?range:'1969-1979';
+  for(const name of [...SEEDS[genre]].sort(()=>Math.random()-.5).slice(0,8)){
+   const d=await api('/search?type=track&limit=10&offset=0&q='+encodeURIComponent('artist:"'+name+'" year:'+span));
+   const found=(d.tracks?.items||[]).map(t=>t.album).filter(a=>a&&a.album_type==='album'&&a.images?.length&&a.artists?.some(x=>plain(x.name)===plain(name))&&!seen.includes(key(a)));
+   if(found.length){const raw=one(found),y=+(raw.release_date||'').slice(0,4);
+    hit={era:ERAS.find(([,f,t])=>y>=f&&y<=t)?.[0]||era[0],genre};store.set('seen',JSON.stringify([...seen,key(raw)].slice(-300)));return slim(raw)}}}
  // Spotify's genre: filter works on tracks, so search tracks and take their albums (never a plain-word search)
  const queries=['genre:"'+word+'" year:'+year,'genre:"'+word+'" year:'+range];
  for(const q of queries){
   let max=200;
   for(let k=0;k<3;k++){
-   const d=await api('/search?type=track&limit=10&offset='+Math.floor(Math.random()*max)+'&q='+encodeURIComponent(q));
+   const d=await api('/search?type=track&limit=10&offset='+(k<2?Math.floor(Math.random()*max):0)+'&q='+encodeURIComponent(q));
    const found=(d.tracks?.items||[]).map(t=>t.album).filter(a=>a&&a.album_type==='album'&&a.images?.length&&!seen.includes(key(a)));
    if(found.length){const raw=one(found);hit={era:era[0],genre};store.set('seen',JSON.stringify([...seen,key(raw)].slice(-300)));return slim(raw)}
    max=Math.max(1,max>>2)}}

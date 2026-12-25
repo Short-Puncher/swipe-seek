@@ -281,11 +281,17 @@ async function pickAll(){
  if(SEEDS[genre]){
   // with no ERA chosen, stay in the years when these players made funk
   const span=sel.e.length?range:'1969-1979';
-  for(const name of [...SEEDS[genre]].sort(()=>Math.random()-.5).slice(0,8)){
-   const d=await api('/search?type=track&limit=10&offset=0&q='+encodeURIComponent('artist:"'+name+'" year:'+span));
-   const found=(d.tracks?.items||[]).map(t=>t.album).filter(a=>a&&a.album_type==='album'&&a.images?.length&&a.artists?.some(x=>plain(x.name)===plain(name))&&!seen.includes(key(a)));
-   if(found.length){const raw=one(found),y=+(raw.release_date||'').slice(0,4);
-    hit={era:ERAS.find(([,f,t])=>y>=f&&y<=t)?.[0]||era[0],genre};store.set('seen',JSON.stringify([...seen,key(raw)].slice(-300)));return slim(raw)}}}
+  const [y1,y2]=span.split('-').map(Number),n={call:0,track:0,artist:0};
+  for(const name of [...SEEDS[genre]].sort(()=>Math.random()-.5).slice(0,6)){
+   // filtered search first, then the bare name; artist and year are checked here either way
+   for(const q of ['artist:"'+name+'" year:'+span,name]){
+    const items=(await api('/search?type=track&limit=10&q='+encodeURIComponent(q))).tracks?.items||[];
+    const own=items.map(t=>t.album).filter(a=>a&&a.artists?.some(x=>plain(x.name)===plain(name)));
+    n.call++;n.track+=items.length;n.artist+=own.length;
+    const found=own.filter(a=>{const y=+(a.release_date||'').slice(0,4);return a.album_type==='album'&&a.images?.length&&y>=y1&&y<=y2&&!seen.includes(key(a))});
+    if(found.length){const raw=one(found),y=+raw.release_date.slice(0,4);
+     hit={era:ERAS.find(([,f,t])=>y>=f&&y<=t)?.[0]||era[0],genre};store.set('seen',JSON.stringify([...seen,key(raw)].slice(-300)));return slim(raw)}}}
+  throw new Error('JF CHECK v2 · search '+n.call+' · tracks '+n.track+' · by artist '+n.artist+' · '+span)}
  // Spotify's genre: filter works on tracks, so search tracks and take their albums (never a plain-word search)
  const queries=['genre:"'+word+'" year:'+year,'genre:"'+word+'" year:'+range];
  for(const q of queries){
